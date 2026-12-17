@@ -334,12 +334,14 @@
     btn.disabled = on; btn.classList.toggle('is-loading', on);
     if (text) labelEl.textContent = text;
   }
+  /* 見つかったらバーを右端まで満たしてから次へ進む */
+  async function finishLoad(btn) { btn.style.setProperty('--lw', getComputedStyle(btn, '::before').width); btn.classList.add('is-filled'); await wait(20); btn.classList.add('is-full'); await wait(230); btn.classList.remove('is-filled', 'is-full'); }
   async function startGame() {
     if (loading) return; loading = true;
     qGame++; Q = []; ROUNDS.length = 0;
     const btn = $('btn-go'), lbl = $('btn-go-label'), was = lbl.textContent;
     busyBtn(btn, lbl, true, '写真をさがしています…');
-    try { ROUNDS[0] = await need(0); }
+    try { ROUNDS[0] = await need(0); await finishLoad(btn); }
     catch (e) { busyBtn(btn, lbl, false, '通信できませんでした。もう一度'); loading = false; return; }
     need(1).catch(() => {});
     busyBtn(btn, lbl, false, was); loading = false;
@@ -469,7 +471,7 @@
       if (loading) return; loading = true;
       const btn = $('btn-next'), lbl = $('btn-next-label');
       busyBtn(btn, lbl, true, '写真をさがしています…');
-      try { ROUNDS[S.round + 1] = await need(S.round + 1); }
+      try { ROUNDS[S.round + 1] = await need(S.round + 1); await finishLoad(btn); }
       catch (e) { busyBtn(btn, lbl, false, '通信できませんでした。もう一度'); loading = false; return; }
       busyBtn(btn, lbl, false); loading = false;
       if (S.round + 2 < N) need(S.round + 2).catch(() => {});

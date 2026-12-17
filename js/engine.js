@@ -99,17 +99,17 @@ async function fromPool(lv){
 }
 
 /* street-level: geotagged Commons photos near a random city */
-const BAD=/(map|karte|plan|logo|flag|coat of arms|diagram|chart|seal|interior|museum|ticket|menu|document|poster|screenshot|selfie|portrait|svg|book|page|scan|wappen|stamp|coin|banknote)/i;
+const BAD=/(fruit|vegetable|apple|banana|food|dish|close-up|closeup|macro|detail|map|karte|plan|logo|flag|coat of arms|diagram|chart|seal|interior|museum|ticket|menu|document|poster|screenshot|selfie|portrait|svg|book|page|scan|wappen|stamp|coin|banknote)/i;
 /* 人物・室内・物の写真を避け、街並み・風景を優先する（カテゴリ名で判定） */
-const NG=/(people|portrait|men |women|children|meeting|conference|event|ceremony|festival|interior|inside|food|dish|animal|insect|bird|plant|flower|vehicle|car |cars|bus|train|aircraft|airplane|document|sign|logo|map|graffiti|sculpture|statue|grave|tomb|exhibit|museum|sport|match|concert|protest|police|military|politician|cemetery)/i;
-const GOOD=/(street|road|view|building|skyline|landscape|square|neighbourhood|neighborhood|cityscape|panorama|bridge|church|houses|architecture|river|beach|park|mountain|village|town|market|station)/i;
+const NG=/(fruit|vegetable|apple|banana|orange|tomato|produce|food|cuisine|dish|meal|drink|bottle|close-up|closeup|macro|detail|objects|product|textile|fabric|handicraft|souvenir|furniture|shop window|fungi|mushroom|people|portrait|men |women|children|meeting|conference|event|ceremony|festival|interior|inside|food|dish|animal|insect|bird|plant|flower|vehicle|car |cars|bus|train|aircraft|airplane|document|sign|logo|map|graffiti|sculpture|statue|grave|tomb|exhibit|museum|sport|match|concert|protest|police|military|politician|cemetery)/i;
+const GOOD=/(street|road|views? of|building|skyline|landscape|square|neighbourhood|neighborhood|cityscape|panorama|bridge|church|mosque|temple|houses|architecture|river|beach|coast|mountain|hill|valley|village|town|city|aerial|station|harbou?r|port|lake|countryside|fields|scenery)/i;
 function km(a,b){const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 async function fromGeo(lv){
   const T=(await pool('towns')).filter(o=>o.pop>=lv.geo[0]&&o.pop<lv.geo[1]);
   for(let t=0;t<14;t++){
     const c=rnd(T);const ang=Math.random()*Math.PI*2,d=0.8+Math.random()*lv.off;
     const s={lat:c.lat+d/111*Math.sin(ang),lon:c.lon+d/(111*Math.cos(c.lat*Math.PI/180))*Math.cos(ang)};
-    const u=CM+`&generator=geosearch&ggscoord=${s.lat.toFixed(5)}|${s.lon.toFixed(5)}&ggsradius=${lv.rad}&ggslimit=60&ggsnamespace=6&prop=imageinfo|coordinates|categories&cllimit=max&clshow=!hidden&iiprop=url|size|extmetadata|mime&iiurlwidth=1800&iiextmetadatafilter=Artist|LicenseShortName`;
+    const u=CM+`&generator=geosearch&ggscoord=${s.lat.toFixed(5)}|${s.lon.toFixed(5)}&ggsradius=${lv.rad}&ggslimit=100&ggsnamespace=6&prop=imageinfo|coordinates|categories&cllimit=max&clshow=!hidden&iiprop=url|size|extmetadata|mime&iiurlwidth=1800&iiextmetadatafilter=Artist|LicenseShortName`;
     let j;try{j=await (await fetch(u)).json()}catch(e){continue}
     const ps=Object.values(j.query?.pages||{});
     const cnt={};ps.forEach(p=>{const k=p.coordinates?.[0];if(k){const key=k.lat.toFixed(4)+','+k.lon.toFixed(4);cnt[key]=(cnt[key]||0)+1}});
@@ -119,8 +119,10 @@ async function fromGeo(lv){
     const cats=p=>(p.categories||[]).map(c=>c.title).join('|');
     const ok2=ok.filter(p=>!NG.test(cats(p)));
     if(!ok2.length)continue;
+    /* 風景・街並みのカテゴリに入っている写真だけを使う（果物や物のアップを避ける） */
     const good=ok2.filter(p=>GOOD.test(cats(p)));
-    const p=rnd(good.length?good:ok2),i=p.imageinfo[0],k=p.coordinates[0];
+    if(!good.length)continue;
+    const p=rnd(good),i=p.imageinfo[0],k=p.coordinates[0];
     try{await preload(i.thumburl||i.url)}catch(e){continue}
     remember(p.title);
     const near=km(k,c),fn=p.title.replace(/^File:/,'').replace(/\.[a-z]+$/i,'');

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ここドコ？ 写真で世界あてクイズ</title>
+<meta name="description" content="1枚の写真から、世界のどこかを当てるクイズ。国あてから座標ピンポイントまで8段階。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="home" class="scr on" aria-label="ホーム">
+  <div class="hero">
+    <div class="logo">
+      <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="26" fill="#1fa3c9"/><path d="M12 22c6-3 9 2 14 0s5-8 11-6 6 8 10 9M10 36c5 2 9-3 15 1s9 3 13-1 7 0 9 2" stroke="#2ed3a0" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M40 4c-6 0-10 4.6-10 10 0 7.5 10 17 10 17s10-9.5 10-17C50 8.6 46 4 40 4z" fill="#ff4d3d" stroke="#0f1b26" stroke-width="2.5"/><circle cx="40" cy="14" r="3.6" fill="#fff"/></svg>
+      <h1>ここ<span>ドコ</span>？</h1>
+    </div>
+    <p>1枚の写真から、世界のどこかを当てるクイズ。1回5問、毎回ちがう写真が出ます。</p>
+  </div>
+  <ol class="route" id="route"></ol>
+  <div class="foot">写真：Wikimedia Commons（各写真に撮影者とライセンスを表示）／ 名所データ：Wikidata ／ 地図：© OpenStreetMap contributors</div>
+</section>
+
+<section id="game" class="scr" aria-label="プレイ中">
+  <img id="photo" alt="出題の写真" class="hide">
+  <div class="top">
+    <button class="quit" id="quit" aria-label="ホームに戻る">×</button>
+    <span class="pill lv" id="glv"></span>
+    <span class="sp"></span>
+    <span class="pill" id="ground"></span>
+    <span class="pill" id="gscore"></span>
+  </div>
+  <div class="zoomhint" id="zh">写真をタップで全体表示</div>
+  <a class="credit" id="credit" target="_blank" rel="noopener"></a>
+  <div class="loading" id="load"><div><div class="spin"></div><span id="loadtx">写真を探しています…</span></div></div>
+  <div class="choices" id="choices" hidden></div>
+  <div id="mapbox" hidden>
+    <div id="gmap"></div>
+    <button id="mapcover" aria-label="地図を広げる">地図をひらく</button>
+    <div class="mapbar">
+      <button class="btn" id="mapclose">写真を見る</button>
+      <button class="btn go" id="guess" disabled>ここだ！</button>
+    </div>
+  </div>
+</section>
+
+<section id="result" class="scr" aria-label="結果">
+  <div id="rmap"></div>
+  <div class="rpanel">
+    <div class="rhead"><div class="pts" id="rpts"></div><div class="dist" id="rdist"></div></div>
+    <div class="bar"><i id="rbar"></i></div>
+    <div class="place" id="rplace"></div>
+    <div class="clue" id="rclue"></div>
+    <div class="rbtns"><button class="btn" id="rphoto">写真をもう一度</button><button class="btn go" id="next">次へ</button></div>
+  </div>
+</section>
+
+<section id="sum" class="scr" aria-label="まとめ">
+  <div class="sw">
+    <div class="msg" id="slv"></div>
+    <div class="big" id="stotal"></div>
+    <div class="stars" id="sstars"></div>
+    <div class="msg" id="smsg"></div>
+    <div class="rows" id="srows"></div>
+    <div class="rbtns"><button class="btn" id="shome">ホーム</button><button class="btn go" id="again">もう一回</button></div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

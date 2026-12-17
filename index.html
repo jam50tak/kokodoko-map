@@ -2,75 +2,171 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ここドコ？ 写真で世界あてクイズ</title>
-<meta name="description" content="1枚の写真から、世界のどこかを当てるクイズ。国あてから座標ピンポイントまで8段階。">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ドコピン</title>
+<meta name="claude:search" content="写真を見て地図にピンを刺し、撮影場所を当てるスマホ向けゲーム。タイトル、むずかしさ選び、写真と地図のプレイ画面、距離と得点の結果、5問の合計までを通して触れる。青い海と生成りの陸の地図に朱色のピン、太い書体の画面。場所当てクイズ、地理ゲームの試作。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div id="app">
 
-<section id="home" class="scr on" aria-label="ホーム">
-  <div class="hero">
-    <div class="logo">
-      <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="26" fill="#1fa3c9"/><path d="M12 22c6-3 9 2 14 0s5-8 11-6 6 8 10 9M10 36c5 2 9-3 15 1s9 3 13-1 7 0 9 2" stroke="#2ed3a0" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M40 4c-6 0-10 4.6-10 10 0 7.5 10 17 10 17s10-9.5 10-17C50 8.6 46 4 40 4z" fill="#ff4d3d" stroke="#0f1b26" stroke-width="2.5"/><circle cx="40" cy="14" r="3.6" fill="#fff"/></svg>
-      <h1>ここ<span>ドコ</span>？</h1>
+  <!-- ========== タイトル ========== -->
+  <section class="screen s-title is-active" id="s-title">
+    <div class="t-sea" aria-hidden="true">
+      <div class="t-map"><img src="img/world.svg" alt=""><img src="img/world.svg" alt=""></div>
+      <div class="t-pins" id="t-pins"></div>
     </div>
-    <p>1枚の写真から、世界のどこかを当てるクイズ。1回5問、毎回ちがう写真が出ます。</p>
-  </div>
-  <ol class="route" id="route"></ol>
-  <div class="foot">写真：Wikimedia Commons（各写真に撮影者とライセンスを表示）／ 名所データ：Wikidata ／ 地図：© OpenStreetMap contributors</div>
-</section>
+    <header class="t-top">
+      <span class="lbl">PHOTO × MAP</span>
+      <span class="lbl t-coord" id="t-coord">35.6586°N 139.7454°E</span>
+    </header>
+    <div class="t-panel">
+      <h1 class="logo" aria-label="ドコピン">
+        <span class="logo-row"><b>ド</b><b>コ</b></span>
+        <span class="logo-row"><b>ピ</b><b>ン</b>
+          <span class="logo-pin" aria-hidden="true">
+            <svg viewBox="0 0 48 64"><path d="M24 2C11.8 2 2 11.6 2 23.6 2 39 24 62 24 62s22-23 22-38.4C46 11.600 36.200 2 24 2z" fill="#f2431d" stroke="#15120f" stroke-width="3.500"/><circle cx="24" cy="23" r="8" fill="#f4efe4" stroke="#15120f" stroke-width="3"/></svg>
+            <i></i>
+          </span>
+        </span>
+      </h1>
+      <p class="t-tag">写真1枚で、世界のどこかを当てる。毎回ちがう写真が出る。</p>
+      <div class="t-actions">
+        <button class="btn btn-primary btn-xl" id="btn-start"><span>あそぶ</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="t-sub">
+          <button class="linkbtn" id="btn-howto">あそびかた</button>
+          <span class="t-best">ベスト <b id="t-best">—</b></span>
+          <button class="iconbtn iconbtn-dark" id="btn-sound-t" aria-label="音を切りかえる" aria-pressed="true"></button>
+        </div>
+      </div>
+    </div>
+  </section>
 
-<section id="game" class="scr" aria-label="プレイ中">
-  <img id="photo" alt="出題の写真" class="hide">
-  <div class="top">
-    <button class="quit" id="quit" aria-label="ホームに戻る">×</button>
-    <span class="pill lv" id="glv"></span>
-    <span class="sp"></span>
-    <span class="pill" id="ground"></span>
-    <span class="pill" id="gscore"></span>
-  </div>
-  <div class="zoomhint" id="zh">写真をタップで全体表示</div>
-  <a class="credit" id="credit" target="_blank" rel="noopener"></a>
-  <div class="loading" id="load"><div><div class="spin"></div><span id="loadtx">写真を探しています…</span></div></div>
-  <div class="choices" id="choices" hidden></div>
-  <div id="mapbox" hidden>
-    <div id="gmap"></div>
-    <button id="mapcover" aria-label="地図を広げる">地図をひらく</button>
-    <div class="mapbar">
-      <button class="btn" id="mapclose">写真を見る</button>
-      <button class="btn go" id="guess" disabled>ここだ！</button>
+  <!-- ========== むずかしさ ========== -->
+  <section class="screen s-mode" id="s-mode">
+    <header class="m-head">
+      <button class="iconbtn" id="btn-mode-back" aria-label="もどる"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div>
+        <p class="lbl">SELECT LEVEL</p>
+        <h2 class="h-display">むずかしさ</h2>
+      </div>
+    </header>
+    <div class="m-list" id="m-list" role="radiogroup" aria-label="むずかしさ"></div>
+    <footer class="m-foot">
+      <p class="m-meta"><span class="lbl">1 GAME</span> 写真5枚・合計25,000点</p>
+      <button class="btn btn-primary btn-xl" id="btn-go"><span id="btn-go-label">「国」ではじめる</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </footer>
+  </section>
+
+  <!-- ========== プレイ＋1問ごとの結果 ========== -->
+  <section class="screen s-play" id="s-play">
+    <div class="photo" id="photo">
+      <img id="photo-img" alt="出題の写真" draggable="false">
+      <div class="grain" aria-hidden="true"></div>
+      <div class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <header class="hud" id="hud">
+      <button class="iconbtn" id="btn-quit" aria-label="やめる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+      <div class="hud-round">
+        <span class="hud-mode" id="hud-mode">国</span>
+        <span class="hud-no"><b id="hud-no">1</b><i>/5</i></span>
+        <span class="pips" id="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </div>
+      <div class="hud-score"><span class="lbl">SCORE</span><b id="hud-score">0</b></div>
+    </header>
+
+    <div class="panbar" id="panbar" aria-hidden="true"><i id="panthumb"></i></div>
+    <p class="panhint" id="panhint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>なぞって見回す</p>
+    <p class="credit" id="credit"></p>
+
+    <div class="intro" id="intro" aria-hidden="true">
+      <div class="intro-band"><span class="lbl" id="intro-sub">ROUND 1 / 5</span><strong id="intro-main">第1問</strong><span class="intro-q" id="intro-q">ここは、どこの国？</span></div>
+    </div>
+
+    <button class="dock-tab" id="dock-tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>写真にもどる</button>
+
+    <div class="dock" id="dock">
+      <div id="map"></div>
+      <button class="dock-open" id="dock-open" aria-label="地図をひらく">
+        <span class="dock-open-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg>地図</span>
+      </button>
+      <p class="dock-hint" id="dock-hint">地図をタップしてピンを刺す</p>
+      <p class="dock-pick" id="dock-pick"></p>
+    </div>
+
+    <div class="confirm" id="confirm">
+      <button class="btn btn-primary btn-xl" id="btn-confirm"><span>ここに決める</span></button>
+    </div>
+
+    <button class="thumb" id="thumb" aria-label="写真をもう一度見る"><img id="thumb-img" alt=""><span>写真</span></button>
+
+    <div class="rsheet" id="rsheet" aria-live="polite">
+      <div class="stamp" id="stamp"><span id="stamp-text">おしい</span></div>
+      <p class="lbl rs-label">ANSWER / 正解</p>
+      <h2 class="rs-place" id="rs-place">エッフェル塔</h2>
+      <p class="rs-where" id="rs-where">フランス・パリ</p>
+      <div class="rs-nums">
+        <div class="rs-num"><span class="lbl">きょり</span><p><b id="rs-dist">0</b><i id="rs-unit">km</i></p></div>
+        <div class="rs-num rs-num-pts"><span class="lbl">とくてん</span><p><b id="rs-pts">0</b><i>/ 5,000</i></p></div>
+      </div>
+      <div class="rs-bar" aria-hidden="true"><i id="rs-barfill"></i><s></s><s></s><s></s><s></s></div>
+      <p class="rs-clue" id="rs-clue"></p>
+      <button class="btn btn-ink btn-xl" id="btn-next"><span id="btn-next-label">つぎの写真へ</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+
+    <div class="peek" id="peek"><img id="peek-img" alt="出題の写真"><p id="peek-cap"></p><button class="iconbtn" id="peek-close" aria-label="とじる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></div>
+  </section>
+
+  <!-- ========== 5問の合計 ========== -->
+  <section class="screen s-final" id="s-final">
+    <div class="f-map"><div id="fmap"></div></div>
+    <div class="stamp stamp-rank" id="f-rank"><span id="f-rank-text">たびじょうず</span></div>
+    <div class="f-body">
+      <div class="f-head">
+        <div>
+          <p class="lbl" id="f-modeline">国 ・ 5 ROUNDS</p>
+          <p class="f-total"><b id="f-total">0</b><i>/ 25,000</i></p>
+        </div>
+      </div>
+      <p class="f-best" id="f-best"></p>
+      <ol class="f-list" id="f-list"></ol>
+      <div class="f-actions">
+        <button class="btn btn-primary btn-xl" id="btn-again"><span>もう一度あそぶ</span></button>
+        <button class="btn btn-ghost" id="btn-change">むずかしさを変える</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- あそびかた -->
+  <div class="modal" id="howto" aria-hidden="true">
+    <div class="modal-sheet" role="dialog" aria-label="あそびかた">
+      <h2 class="h-display">あそびかた</h2>
+      <ol class="howto">
+        <li><b>1</b><p><strong>写真を見る</strong>建物、文字、植物、道路。手がかりを探す。</p></li>
+        <li><b>2</b><p><strong>地図にピンを刺す</strong>右下の地図をひらいて、ここだと思う場所をタップ。</p></li>
+        <li><b>3</b><p><strong>近いほど高得点</strong>1問5,000点。5問の合計で称号が決まる。</p></li>
+      </ol>
+      <button class="btn btn-ink btn-xl" id="howto-close"><span>わかった</span></button>
     </div>
   </div>
-</section>
 
-<section id="result" class="scr" aria-label="結果">
-  <div id="rmap"></div>
-  <div class="rpanel">
-    <div class="rhead"><div class="pts" id="rpts"></div><div class="dist" id="rdist"></div></div>
-    <div class="bar"><i id="rbar"></i></div>
-    <div class="place" id="rplace"></div>
-    <div class="clue" id="rclue"></div>
-    <div class="rbtns"><button class="btn" id="rphoto">写真をもう一度</button><button class="btn go" id="next">次へ</button></div>
-  </div>
-</section>
+  <!-- 画面の切りかえ幕 -->
+  <div class="wipe" id="wipe" aria-hidden="true"><i></i><i></i></div>
+</div>
 
-<section id="sum" class="scr" aria-label="まとめ">
-  <div class="sw">
-    <div class="msg" id="slv"></div>
-    <div class="big" id="stotal"></div>
-    <div class="stars" id="sstars"></div>
-    <div class="msg" id="smsg"></div>
-    <div class="rows" id="srows"></div>
-    <div class="rbtns"><button class="btn" id="shome">ホーム</button><button class="btn go" id="again">もう一回</button></div>
-  </div>
-</section>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="engine.js"></script>
-<script src="app.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="data/world.js"></script>
+<script src="data/names-ja.js"></script>
+<script src="js/config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,442 @@
+/* 画面の流れ。出題と写真の取得は engine.js、動きの部品は fx.js（DokoFX）。 */
+(function () {
+  'use strict';
+  const FX = window.DokoFX, sfx = FX.sfx, wait = FX.wait;
+  const $ = id => document.getElementById(id);
+  const app = $('app'), play = $('s-play');
+
+  /* ---------- 出題（engine.js が毎回ネットから写真を取ってくる） ---------- */
+  const E = window.Engine, N = E.ROUNDS;
+  let Q = [], qGame = 0;
+  const qKey = () => S.mode === 'coord' ? 'coord' + S.level : S.mode;
+  /* i問目を取る。同じゲームの中で一度だけ取りに行き、結果を使い回す */
+  function need(i) {
+    const g = qGame;
+    if (!Q[i]) Q[i] = E.make(qKey()).then(r => {
+      const hit = FX.findCountry({ lat: r.lat, lng: r.lng }, .6);
+      r.cid = hit ? hit.id : null; return r;
+    }).catch(err => { if (g === qGame) Q[i] = null; throw err; });
+    return Q[i];
+  }
+  const ROUNDS = [];
+  const BLOB = 'M9 23c3-10 14-15 25-12s18 9 17 19-7 17-18 19-22-2-25-11 0-11 1-15z';
+  const MODES = [
+    { id: 'country', no: '01', name: '国', sub: 'どこの国？', who: 'はじめて・小学生から', q: 'ここは、どこの国？',
+      desc: '有名な観光地の写真が出る。地図で国をタップして、国が合っていれば満点。毎回ちがう写真。',
+      glyph: '<path class="g-hit" d="' + BLOB + '"/>' },
+    { id: 'city', no: '02', name: '都市', sub: 'どの街？', who: '地理がすこし得意', q: 'ここは、どの街？',
+      desc: '世界の大都市の写真が出る。ピンが街に近いほど高得点。同じ国でも遠いと点は伸びない。',
+      glyph: '<path class="g-land" d="' + BLOB + '"/><circle class="g-hit" cx="30" cy="30" r="11"/>' },
+    { id: 'place', no: '03', name: '地名', sub: 'どの場所？', who: '旅好き・地図好き', q: 'ここは、どの場所？',
+      desc: '世界遺産や名所の写真が出る。数十kmの差で点が変わる。',
+      glyph: '<path class="g-land" d="' + BLOB + '"/><circle class="g-hit" cx="30" cy="30" r="5.500"/>' },
+    { id: 'coord', no: '04', name: '座標', sub: 'ピンポイント', who: '上級・5段階', q: 'この写真は、どこで撮った？',
+      desc: '世界の人が撮った、位置情報つきの写真が出る。地図を拡大すると道路や地名が出るので、1km単位で詰める。',
+      glyph: '<path class="g-land" d="' + BLOB + '"/><path class="g-x" d="M30 12v36M12 30h36"/><circle class="g-hit" cx="30" cy="30" r="3"/>',
+      levels: ['世界の大都市の街なか。看板や建物の手がかりが多い。', '中くらいの街。文字の手がかりが減る。', '地方の町。植物や道路の形から読む。', '町から20kmほど離れた郊外や田舎。', '町から40km以上離れた場所。手がかりはわずか。'] },
+  ];
+  const SCALE = { country: 2500, city: 1200, place: 400, coord: [300, 200, 120, 60, 25] };
+  const FULL = { city: 25, place: 5, coord: [2, 1, .5, .2, .1] };
+  function score(km, hit) {
+    const m = S.mode;
+    if (m === 'country') return hit ? 5000 : Math.round(2500 * Math.exp(-km / SCALE.country));
+    const full = m === 'coord' ? FULL.coord[S.level - 1] : FULL[m], sc = m === 'coord' ? SCALE.coord[S.level - 1] : SCALE[m];
+    return km <= full ? 5000 : Math.round(5000 * Math.exp(-(km - full) / sc));
+  }
+  function verdict(pts, hit) {
+    if (S.mode === 'country') return hit ? { t: 'せいかい', best: true } : { t: 'ざんねん' };
+    if (pts >= 4990) return { t: 'どんぴしゃ', best: true };
+    if (pts >= 4000) return { t: 'かなりちかい' };
+    if (pts >= 2500) return { t: 'おしい' };
+    if (pts >= 800) return { t: 'まだとおい' };
+    return { t: 'ちきゅうはひろい' };
+  }
+  function rank(total) {
+    const r = total / 25000;
+    if (r >= .9) return { t: 'ちきゅうマスター', lv: 3, best: true };
+    if (r >= .7) return { t: 'たびじょうず', lv: 2 };
+    if (r >= .45) return { t: 'いいセンス', lv: 1 };
+    if (r >= .2) return { t: 'ほうこうおんち', lv: 0 };
+    return { t: 'まいご', lv: 0 };
+  }
+
+  /* ---------- 状態 ---------- */
+  const S = { mode: 'country', level: 1, round: 0, total: 0, results: [], phase: 'idle', guess: null, picked: null, screen: 'title' };
+  let map = null, fmap = null, pinM = null, pickLayer = null, roundLayers = [], finalLayers = [], busy = false, token = 0;
+  const modeOf = id => MODES.find(m => m.id === id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const bestKey = () => 'dokopin.best.' + S.mode + (S.mode === 'coord' ? S.level : '');
+  const getBest = k => { try { return parseInt(localStorage.getItem(k || bestKey()), 10) || 0; } catch (e) { return 0; } };
+
+  /* ---------- 寸法 ---------- */
+  function measure() {
+    const r = app.getBoundingClientRect();
+    app.style.setProperty('--app-w', r.width + 'px'); app.style.setProperty('--app-h', r.height + 'px');
+    const mini = Math.round(Math.min(132, Math.max(108, r.width * .32)));
+    app.style.setProperty('--mini', mini + 'px'); app.style.setProperty('--mini-s', (mini / r.width).toFixed(4));
+    if (map) { map.invalidateSize({ pan: false }); map.setMinZoom(baseZoom()); }
+    if (fmap) fmap.invalidateSize({ pan: false });
+    updatePan();
+  }
+  const appW = () => app.getBoundingClientRect().width, appH = () => app.getBoundingClientRect().height;
+  const baseZoom = () => Math.log2(appW() / 256);
+  addEventListener('resize', measure);
+
+  /* ---------- 画面の切りかえ ---------- */
+  function show(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('is-active', s.id === 's-' + name));
+    S.screen = name;
+  }
+  async function go(name, before) {
+    if (busy) return; busy = true;
+    await FX.wipe($('wipe'), async () => { show(name); if (before) await before(); });
+    busy = false;
+  }
+
+  /* ---------- タイトル ---------- */
+  const soundIcon = on => on
+    ? '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16.500 8.500a5 5 0 010 7M19 6a8.500 8.500 0 010 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9.500l5 5M22 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function applyName() {
+    const name = window.GAME_NAME || 'ドコピン', chars = [...name], half = Math.ceil(chars.length / 2);
+    document.title = name;
+    const logo = document.querySelector('.logo'), pin = logo.querySelector('.logo-pin');
+    logo.setAttribute('aria-label', name);
+    const rows = [chars.slice(0, half), chars.slice(half)].filter(r => r.length);
+    logo.innerHTML = rows.map(r => '<span class="logo-row">' + r.map(c => '<b>' + esc(c) + '</b>').join('') + '</span>').join('');
+    logo.lastChild.appendChild(pin);
+  }
+  function initTitle() {
+    applyName();
+    const b = $('btn-sound-t'); b.innerHTML = soundIcon(sfx.on); b.setAttribute('aria-pressed', sfx.on);
+    b.onclick = () => { const on = sfx.toggle(); b.innerHTML = soundIcon(on); b.setAttribute('aria-pressed', on); };
+    $('btn-start').onclick = () => { sfx.select(); go('mode', enterMode); };
+    $('btn-howto').onclick = () => { sfx.tap(); $('howto').classList.add('is-on'); $('howto').setAttribute('aria-hidden', 'false'); };
+    const closeHow = () => { sfx.tap(); $('howto').classList.remove('is-on'); $('howto').setAttribute('aria-hidden', 'true'); };
+    $('howto-close').onclick = closeHow; $('howto').onclick = e => { if (e.target === $('howto')) closeHow(); };
+    refreshBest();
+    const box = $('t-pins');
+    setInterval(() => {
+      if (S.screen !== 'title' || document.hidden || FX.reduced()) return;
+      const x = 8 + Math.random() * 84, y = 22 + Math.random() * 60, w = document.createElement('div');
+      w.innerHTML = FX.pinHTML('is-drop'); const p = w.firstChild; p.style.left = x + '%'; p.style.top = y + '%'; box.appendChild(p);
+      const lat = 70 - (y - 16) / 72 * 125, lng = ((x / 100 * 144 + performance.now() / 90000 * 360) % 360) - 180;
+      $('t-coord').textContent = Math.abs(lat).toFixed(4) + '°' + (lat >= 0 ? 'N' : 'S') + ' ' + Math.abs(lng).toFixed(4) + '°' + (lng >= 0 ? 'E' : 'W');
+      setTimeout(() => { p.style.transition = 'opacity 600ms'; p.style.opacity = 0; setTimeout(() => p.remove(), 620); }, 3600);
+    }, 1300);
+  }
+  function refreshBest() {
+    let best = 0;
+    ['country', 'city', 'place', 'coord1', 'coord2', 'coord3', 'coord4', 'coord5'].forEach(k => { best = Math.max(best, getBest('dokopin.best.' + k)); });
+    $('t-best').textContent = best ? fmt(best) : '—';
+  }
+
+  /* ---------- むずかしさ ---------- */
+  function initMode() {
+    const list = $('m-list');
+    list.innerHTML = MODES.map((m, i) => `
+      <div class="m-row" data-mode="${m.id}" style="--i:${i}">
+        <button class="m-pick" role="radio" aria-checked="false">
+          <span class="m-no">${m.no}</span>
+          <span><span class="m-name"><b>${m.name}</b><span>${m.sub}</span></span><span class="m-for">${m.who}</span></span>
+          <svg class="m-glyph" viewBox="0 0 60 60" aria-hidden="true">${m.glyph}</svg>
+        </button>
+        <div class="m-more"><div class="m-more-in">
+          <p class="m-desc">${m.desc}</p>
+          ${m.levels ? `<div class="m-levels"><div class="m-lvrow" role="radiogroup" aria-label="座標のレベル">${[1, 2, 3, 4, 5].map(n => `<button class="lv" role="radio" data-lv="${n}" style="--n:${n}" aria-label="レベル${n}"><i></i>${n}</button>`).join('')}</div><p class="m-lvdesc" id="m-lvdesc"></p></div>` : ''}
+        </div></div>
+      </div>`).join('');
+    list.querySelectorAll('.m-pick').forEach(b => b.onclick = () => { sfx.select(); FX.buzz(8); pickMode(b.parentNode.dataset.mode); });
+    list.querySelectorAll('.lv').forEach(b => b.onclick = () => { sfx.tap(); FX.buzz(6); pickLevel(+b.dataset.lv); });
+    $('btn-mode-back').onclick = () => { sfx.tap(); go('title', refreshBest); };
+    $('btn-go').onclick = () => { sfx.select(); startGame(); };
+    pickMode(S.mode); pickLevel(S.level);
+  }
+  function pickMode(id) {
+    S.mode = id;
+    document.querySelectorAll('.m-row').forEach(r => { const on = r.dataset.mode === id; r.classList.toggle('is-on', on); r.querySelector('.m-pick').setAttribute('aria-checked', on); });
+    goLabel();
+  }
+  function pickLevel(n) {
+    S.level = n;
+    document.querySelectorAll('.lv').forEach(b => { const on = +b.dataset.lv === n; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on); });
+    $('m-lvdesc').innerHTML = '<b>Lv' + n + '</b>　' + modeOf('coord').levels[n - 1];
+    goLabel();
+  }
+  function goLabel() { $('btn-go-label').textContent = '「' + modeOf(S.mode).name + (S.mode === 'coord' ? ' Lv' + S.level : '') + '」ではじめる'; }
+  function enterMode() {
+    document.querySelectorAll('.m-row').forEach(r => FX.replay(r, 'a-rise'));
+    FX.replay(document.querySelector('.m-foot'), 'a-rise');
+  }
+
+  /* ---------- 写真を見回す ---------- */
+  let px = 50, panV = 0, panRaf = 0;
+  function panGeom() {
+    const w = appW(), h = appH(), ratio = (ROUNDS[S.round] && ROUNDS[S.round].ratio) || 1.5, rw = Math.max(w, h * ratio);
+    return { w, rw, over: Math.max(0, rw - w) };
+  }
+  function updatePan() {
+    if (!$('photo-img')) return;
+    $('photo').style.setProperty('--px', px + '%');
+    const g = panGeom(), tw = Math.max(14, g.w / g.rw * 100), th = $('panthumb');
+    th.style.width = tw + '%'; th.style.left = (px / 100 * (100 - tw)) + '%';
+    $('panbar').style.visibility = g.over < 4 ? 'hidden' : 'visible';
+  }
+  function initPan() {
+    const el = $('photo'); let down = false, lastX = 0, startX = 0, moved = 0, lastT = 0;
+    el.addEventListener('pointerdown', e => { down = true; startX = lastX = e.clientX; moved = 0; panV = 0; lastT = e.timeStamp; cancelAnimationFrame(panRaf); el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', e => {
+      if (!down) return;
+      const dx = e.clientX - lastX, g = panGeom(); lastX = e.clientX; moved += Math.abs(dx);
+      if (!g.over) return;
+      const d = -dx / g.over * 100; px = Math.max(0, Math.min(100, px + d));
+      panV = d / Math.max(1, e.timeStamp - lastT) * 16; lastT = e.timeStamp; updatePan();
+      if (moved > 24) $('panhint').classList.add('is-gone');
+    });
+    const up = () => {
+      if (!down) return; down = false;
+      if (moved < 8 && play.classList.contains('is-open') && S.phase === 'guess') { closeMap(); return; }
+      (function glide() { if (Math.abs(panV) < .05) return; px = Math.max(0, Math.min(100, px + panV)); panV *= .92; updatePan(); panRaf = requestAnimationFrame(glide); })();
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+
+  /* ---------- プレイ ---------- */
+  /* 都市・地名・座標では、拡大したときだけ道路や地名入りの地図（OpenStreetMap）を重ねる */
+  let tiles = null, tilesOn = false, attr = null;
+  function setTiles(on) {
+    tilesOn = on;
+    if (!tiles) {
+      map.createPane('osm'); map.getPane('osm').style.zIndex = 350;
+      tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { pane: 'osm', maxZoom: 19, opacity: 0 });
+      attr = L.control.attribution({ prefix: false, position: 'topright' });
+      map.on('zoom zoomend', fadeTiles);
+    }
+    map.setMaxZoom(on ? 18 : 7);
+    fadeTiles();
+  }
+  function fadeTiles() {
+    const z = map.getZoom(), k = tilesOn ? Math.max(0, Math.min(1, (z - 4.2) / 1.3)) : 0;
+    if (k > 0 && !map.hasLayer(tiles)) { tiles.addTo(map); attr.addTo(map); attr.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'); }
+    if (k === 0 && map.hasLayer(tiles)) { map.removeLayer(tiles); attr.remove(); }
+    tiles.setOpacity(k);
+  }
+  function ensureMap() {
+    if (map) return;
+    map = FX.createMap($('map'));
+    map.setMinZoom(baseZoom());
+    map.on('click', onMapClick);
+  }
+  function resetView(animate) { map.setView([24, 12], baseZoom(), { animate: !!animate }); }
+  function clearRound() {
+    roundLayers.forEach(l => { if (l.remove) l.remove(); else map.removeLayer(l); }); roundLayers = [];
+    if (pinM) { map.removeLayer(pinM); pinM = null; }
+    if (pickLayer) { map.removeLayer(pickLayer); pickLayer = null; }
+  }
+  let loading = false;
+  function busyBtn(btn, labelEl, on, text) {
+    btn.disabled = on; btn.classList.toggle('is-loading', on);
+    if (text) labelEl.textContent = text;
+  }
+  async function startGame() {
+    if (loading) return; loading = true;
+    qGame++; Q = []; ROUNDS.length = 0;
+    const btn = $('btn-go'), lbl = $('btn-go-label'), was = lbl.textContent;
+    busyBtn(btn, lbl, true, '写真をさがしています…');
+    try { ROUNDS[0] = await need(0); }
+    catch (e) { busyBtn(btn, lbl, false, '通信できませんでした。もう一度'); loading = false; return; }
+    need(1).catch(() => {});
+    busyBtn(btn, lbl, false, was); loading = false;
+    S.round = 0; S.total = 0; S.results = [];
+    await go('play', async () => { measure(); ensureMap(); setupRound(); });
+    runIntro();
+  }
+  function setupRound() {
+    token++;
+    const r = ROUNDS[S.round], m = modeOf(S.mode);
+    S.phase = 'intro'; S.guess = null; S.picked = null;
+    play.classList.remove('is-open', 'has-pin', 'is-result');
+    $('rsheet').classList.remove('is-on', 'is-done'); $('peek').classList.remove('is-on');
+    $('stamp').classList.remove('a-stamp', 'is-best'); $('rs-barfill').style.width = '0';
+    $('rs-dist').textContent = '0'; $('rs-pts').textContent = '0';
+    clearRound(); map.invalidateSize({ pan: false }); resetView(false);
+    $('photo-img').src = r.img; $('thumb-img').src = r.img; $('peek-img').src = r.img;
+    const cr = $('credit'); cr.textContent = ''; const ca = document.createElement('a');
+    ca.href = r.page; ca.target = '_blank'; ca.rel = 'noopener'; ca.textContent = '写真: ' + r.credit + '（Wikimedia Commons）'; cr.appendChild(ca);
+    setTiles(S.mode !== 'country');
+    px = 50; updatePan(); FX.replay($('photo'), 'is-settle');
+    $('panhint').classList.toggle('is-gone', S.round > 0);
+    $('hud-mode').textContent = m.name; $('hud-no').textContent = S.round + 1; $('hud-score').textContent = fmt(S.total);
+    document.querySelectorAll('#pips i').forEach((p, i) => { p.className = i < S.round ? 'is-done' : i === S.round ? 'is-now' : ''; });
+    $('intro-sub').textContent = 'ROUND ' + (S.round + 1) + ' / 5'; $('intro-main').textContent = '第' + (S.round + 1) + '問'; $('intro-q').textContent = m.q;
+    $('dock-hint').textContent = S.mode === 'country' ? '地図で国をタップ' : '地図をタップしてピンを刺す';
+    $('btn-next-label').textContent = S.round === N - 1 ? '合計を見る' : 'つぎの写真へ';
+    $('intro').classList.remove('is-out'); $('intro').classList.add('is-on');
+  }
+  async function runIntro() {
+    const my = token, intro = $('intro');
+    sfx.band();
+    await wait(FX.reduced() ? 700 : 1500); if (my !== token) return;
+    intro.classList.add('is-out');
+    await wait(330); if (my !== token) return;
+    intro.classList.remove('is-on', 'is-out');
+    S.phase = 'guess';
+    if (S.round === 0) FX.replay($('dock'), 'is-nudge');
+  }
+  function openMap() {
+    if (S.phase !== 'guess' || play.classList.contains('is-open')) return;
+    sfx.open(); FX.buzz(8);
+    $('dock').classList.remove('is-nudge');
+    play.classList.add('is-open');
+    if (!S.guess) setTimeout(() => { if (play.classList.contains('is-open') && !S.guess) map.flyTo([30, 12], baseZoom() + .5, { duration: .7 }); }, 180);
+  }
+  function closeMap() {
+    if (!play.classList.contains('is-open')) return;
+    sfx.close(); play.classList.remove('is-open');
+    if (!S.guess) resetView(true);
+  }
+  function onMapClick(e) {
+    if (S.phase !== 'guess' || !play.classList.contains('is-open')) return;
+    const ll = e.latlng, hit = FX.findCountry(ll, S.mode === 'country' ? 14 / Math.pow(2, map.getZoom()) : 0);
+    if (S.mode === 'country' && !hit) {
+      sfx.miss(); $('dock-hint').textContent = 'そこは海。陸をタップ';
+      if (!play.classList.contains('has-pin')) FX.replay($('dock-hint'), 'a-shake-chip');
+      return;
+    }
+    if (pinM) FX.pullPin(map, pinM);
+    if (pickLayer) { map.removeLayer(pickLayer); pickLayer = null; }
+    pinM = FX.dropPin(map, ll);
+    S.guess = { lat: ll.lat, lng: ll.lng }; S.picked = hit;
+    if (S.mode === 'country') pickLayer = FX.paintCountry(map, hit.feature, 'guess');
+    const w = ll.wrap();
+    $('dock-pick').innerHTML = S.mode === 'country'
+      ? '<span>' + hit.name + '</span><small>タップで選びなおし</small>'
+      : '<span>' + (hit ? hit.name : '海の上') + '</span><small>' + Math.abs(w.lat).toFixed(2) + '°' + (w.lat >= 0 ? 'N' : 'S') + ' ' + Math.abs(w.lng).toFixed(2) + '°' + (w.lng >= 0 ? 'E' : 'W') + '</small>';
+    play.classList.add('has-pin');
+  }
+  async function confirmGuess() {
+    if (S.phase !== 'guess' || !S.guess) return;
+    S.phase = 'reveal'; const my = token;
+    const r = ROUNDS[S.round], g = S.guess, ans = { lat: r.lat, lng: FX.nearLng(r.lng, g.lng) };
+    const km = FX.distanceKm(g, ans), hit = r.cid ? !!(S.picked && S.picked.id === r.cid) : km < 30, pts = score(km, hit), v = verdict(pts, hit), d = FX.formatDist(km);
+    sfx.select(); FX.buzz(12);
+    $('rs-place').textContent = r.place; $('rs-where').textContent = [r.country, r.city].filter(Boolean).join('・');
+    $('rs-unit').textContent = d.unit; $('stamp-text').textContent = v.t; $('stamp').classList.toggle('is-best', !!v.best);
+    const clueText = (S.mode === 'country' && !hit && S.picked ? 'あなたの答えは' + S.picked.name + '。' : '') + (r.clue || '');
+    $('rs-clue').innerHTML = ''; if (clueText) { const b = document.createElement('b'), sp = document.createElement('span'); b.textContent = 'メモ'; sp.textContent = clueText; $('rs-clue').append(b, sp); }
+    E.stat(r.country, pts >= 2500);
+    $('peek-cap').textContent = r.place + '（' + r.country + '）'; const pc = document.createElement('small'); pc.textContent = '写真: ' + r.credit; $('peek-cap').appendChild(pc);
+
+    play.classList.remove('is-open', 'has-pin'); play.classList.add('is-result');
+    await wait(30); map.invalidateSize({ pan: false });
+    await wait(FX.reduced() ? 30 : 420); if (my !== token) return;
+
+    const sheetH = $('rsheet').offsetHeight, bounds = L.latLngBounds([g.lat, g.lng], [ans.lat, ans.lng]);
+    const moved = new Promise(res => { map.once('moveend', res); setTimeout(res, 1600); });
+    map.flyToBounds(bounds, { paddingTopLeft: [56, 130], paddingBottomRight: [56, sheetH + 46], maxZoom: S.mode === 'coord' ? 13 : 5.5, duration: FX.reduced() ? .01 : 1.05, easeLinearity: .2 });
+    await moved; if (my !== token) return;
+
+    if (S.mode === 'country' && r.cid) roundLayers.push(FX.paintCountry(map, FX.countryById(r.cid).feature, 'answer'));
+    roundLayers.push(FX.raiseFlag(map, [ans.lat, ans.lng]));
+    await wait(360); if (my !== token) return;
+
+    const chip = FX.distChip(map, [g.lat, g.lng]); roundLayers.push(chip.marker);
+    const line = FX.drawLine(map, g, ans, { dur: 950, onProgress: (p, head, mid) => { chip.move(mid); if (d.unit === 'm') chip.set(Math.round(d.num * p), 'm'); else chip.set(d.num < 10 ? (Math.round(km * p * 10) / 10).toFixed(1) : Math.round(km * p).toLocaleString('en-US'), 'km'); } });
+    roundLayers.push(line);
+    await line.promise; if (my !== token) return;
+    chip.set(d.num.toLocaleString('en-US'), d.unit);
+
+    $('rsheet').classList.add('is-on'); sfx.open();
+    await wait(380); if (my !== token) return;
+    FX.replay($('stamp'), 'a-stamp'); setTimeout(() => { sfx.stamp(); FX.buzz(22); FX.replay($('rsheet'), 'a-thud'); }, 230);
+    await wait(300); if (my !== token) return;
+    FX.countUp($('rs-dist'), d.num, { dur: 800, tick: false, format: x => d.unit === 'km' && d.num < 10 ? (Math.round(x * 10) / 10).toFixed(1) : fmt(x) });
+    await FX.countUp($('rs-pts'), pts, { dur: 1300, onUpdate: x => { $('rs-barfill').style.width = (x / 50) + '%'; } });
+    if (my !== token) return;
+    if (pts >= 4000) sfx.fanfare(pts >= 4990 ? 2 : 1);
+    S.results.push({ r, g, ans, km, pts, hit }); const from = S.total; S.total += pts;
+    $('rsheet').classList.add('is-done');
+    document.querySelectorAll('#pips i')[S.round].className = 'is-done';
+    FX.countUp($('hud-score'), S.total, { from, dur: 600, tick: false });
+    S.phase = 'result';
+  }
+  async function nextRound() {
+    if (S.phase !== 'result') return;
+    sfx.select();
+    if (S.round < N - 1) {
+      if (loading) return; loading = true;
+      const btn = $('btn-next'), lbl = $('btn-next-label');
+      busyBtn(btn, lbl, true, '写真をさがしています…');
+      try { ROUNDS[S.round + 1] = await need(S.round + 1); }
+      catch (e) { busyBtn(btn, lbl, false, '通信できませんでした。もう一度'); loading = false; return; }
+      busyBtn(btn, lbl, false); loading = false;
+      if (S.round + 2 < N) need(S.round + 2).catch(() => {});
+      S.round++;
+      await go('play', async () => { setupRound(); });
+      runIntro();
+    } else {
+      await go('final', async () => { setupFinal(); });
+      runFinal();
+    }
+  }
+  function initPlay() {
+    $('dock-open').onclick = openMap;
+    $('dock-tab').onclick = closeMap;
+    $('btn-confirm').onclick = confirmGuess;
+    $('btn-next').onclick = nextRound;
+    $('btn-quit').onclick = () => { sfx.tap(); token++; S.phase = 'idle'; go('title', refreshBest); };
+    $('thumb').onclick = () => { sfx.tap(); $('peek').classList.add('is-on'); };
+    $('peek-close').onclick = () => { sfx.tap(); $('peek').classList.remove('is-on'); };
+    initPan();
+  }
+
+  /* ---------- 合計 ---------- */
+  function setupFinal() {
+    token++;
+    const m = modeOf(S.mode);
+    $('f-modeline').textContent = m.name + (S.mode === 'coord' ? ' Lv' + S.level : '') + ' ・ 5 ROUNDS';
+    $('f-total').textContent = '0'; $('f-best').textContent = '';
+    $('f-rank').classList.remove('a-stamp', 'is-best');
+    $('f-list').innerHTML = S.results.map((x, i) => { const d = FX.formatDist(x.km); return `<li><span class="n">${i + 1}</span><span class="p">${esc(x.r.place)}</span><span class="d">${d.num.toLocaleString('en-US')} ${d.unit}</span><span class="s">${fmt(x.pts)}</span><span class="b"><i data-w="${x.pts / 50}"></i></span></li>`; }).join('');
+    if (!fmap) { fmap = FX.createMap($('fmap')); }
+    finalLayers.forEach(l => { if (l.remove) l.remove(); else fmap.removeLayer(l); }); finalLayers = [];
+    fmap.invalidateSize({ pan: false });
+    const z = Math.log2(appW() / 256); fmap.setMinZoom(z - 1);
+    const pts = []; S.results.forEach(x => { pts.push([x.g.lat, x.g.lng], [x.ans.lat, x.ans.lng]); });
+    fmap.fitBounds(L.latLngBounds(pts), { padding: [34, 34], maxZoom: 4, animate: false });
+  }
+  async function runFinal() {
+    const my = token;
+    await wait(250);
+    for (const x of S.results) {
+      if (my !== token) return;
+      finalLayers.push(FX.dropPin(fmap, [x.g.lat, x.g.lng], { small: true, silent: true }));
+      sfx.tap();
+      const line = FX.drawLine(fmap, x.g, x.ans, { dur: 420, thin: true, silent: true }); finalLayers.push(line);
+      await line.promise;
+      finalLayers.push(FX.raiseFlag(fmap, [x.ans.lat, x.ans.lng], { small: true, silent: true }));
+      await wait(90);
+    }
+    if (my !== token) return;
+    const rows = [...document.querySelectorAll('#f-list li')];
+    rows.forEach((li, i) => setTimeout(() => { li.classList.add('is-in'); li.querySelector('.b i').style.width = li.querySelector('.b i').dataset.w + '%'; }, i * 110));
+    await FX.countUp($('f-total'), S.total, { dur: 1700 });
+    if (my !== token) return;
+    const rk = rank(S.total); $('f-rank-text').textContent = rk.t; $('f-rank').classList.toggle('is-best', !!rk.best);
+    FX.replay($('f-rank'), 'a-stamp'); setTimeout(() => { sfx.stamp(); FX.buzz(24); FX.replay(document.querySelector('.f-head'), 'a-thud'); }, 230);
+    await wait(520); if (my !== token) return;
+    sfx.fanfare(rk.lv);
+    const prev = getBest();
+    if (S.total > prev) { try { localStorage.setItem(bestKey(), S.total); } catch (e) {} $('f-best').textContent = prev ? 'ベスト更新。これまでは ' + fmt(prev) + ' 点' : 'このむずかしさで最初の記録'; }
+    else $('f-best').textContent = 'ベストは ' + fmt(prev) + ' 点。あと ' + fmt(prev - S.total) + ' 点';
+  }
+  function initFinal() {
+    $('btn-again').onclick = () => { sfx.select(); token++; startGame(); };
+    $('btn-change').onclick = () => { sfx.tap(); token++; go('mode', enterMode); };
+  }
+
+  /* ---------- 起動 ---------- */
+  measure(); initTitle(); initMode(); initPlay(); initFinal();
+  window.DokoDemo = { S, go, startGame, openMap, confirmGuess, nextRound, click(lat, lng) { onMapClick({ latlng: L.latLng(lat, lng) }); } };
+})();

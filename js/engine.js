@@ -1,16 +1,17 @@
 /* ここドコ？ ゲームエンジン：出題・難易度・採点・写真取得（画面に依存しない） */
 (function(){
-const ROUNDS=5, MAXP=5000;
-const LV=[
- {name:'国あて',sub:'有名な名所の写真から、国を4択で',kind:'choice',pool:'famous',ans:'country',q:'この写真はどこの国？'},
- {name:'都市あて',sub:'街の写真から、都市を4択で',kind:'choice',pool:'city',ans:'city',q:'この写真はどの都市？'},
- {name:'名所あて',sub:'写っている場所の名前を4択で',kind:'choice',pool:'known',ans:'name',q:'ここはどこ？'},
- {name:'ピン Lv.1',sub:'世界の名所を地図にピン',kind:'pin',pool:'all',scale:2500},
- {name:'ピン Lv.2',sub:'世界の大都市を地図にピン',kind:'pin',pool:'city',scale:1200},
- {name:'ピン Lv.3',sub:'大都市の街角の1枚',kind:'pin',geo:[1e6,1e9],off:4,scale:600},
- {name:'ピン Lv.4',sub:'中くらいの都市の1枚',kind:'pin',geo:[3e5,1e6],off:6,scale:250},
- {name:'ピン Lv.5',sub:'世界のどこかの町の1枚',kind:'pin',geo:[1e5,3e5],off:9,scale:80},
-];
+const ROUNDS=5;
+/* 出題の種類。キーは画面側のむずかしさ（country/city/place/coord1〜5）と対応 */
+const LV={
+ country:{pool:'famous'},
+ city:{pool:'city'},
+ place:{pool:'known'},
+ coord1:{geo:[1e6,1e9],off:4,rad:4000},
+ coord2:{geo:[3e5,1e6],off:6,rad:4000},
+ coord3:{geo:[1e5,3e5],off:9,rad:5000},
+ coord4:{geo:[1e5,1e9],off:22,rad:8000},
+ coord5:{geo:[1e5,1e9],off:45,rad:10000},
+};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
@@ -72,11 +73,11 @@ async function pool(name){
 const FREE=/^(cc|public domain|pd|cc0|attribution)/i;
 const strip=h=>{const d=document.createElement('div');d.innerHTML=h||'';return d.textContent.trim().replace(/\s+/g,' ')};
 async function fileInfo(file){
-  const r=await fetch(CM+'&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1600&iiextmetadatafilter=Artist|LicenseShortName&titles='+encodeURIComponent('File:'+file));
+  const r=await fetch(CM+'&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1800&iiextmetadatafilter=Artist|LicenseShortName&titles='+encodeURIComponent('File:'+file));
   const p=Object.values((await r.json()).query.pages)[0],ii=p?.imageinfo?.[0];
   if(!ii)return null;const md=ii.extmetadata||{},lic=md.LicenseShortName?.value||'';
   if(!FREE.test(lic))return null;
-  return {src:ii.thumburl||ii.url,page:ii.descriptionurl,credit:`${strip(md.Artist?.value)||'作者不明'} / ${lic}`};
+  return {src:ii.thumburl||ii.url,ratio:(ii.thumbwidth||ii.width)/(ii.thumbheight||ii.height),page:ii.descriptionurl,credit:`${strip(md.Artist?.value)||'作者不明'} / ${lic}`};
 }
 function preload(src){return new Promise((ok,ng)=>{const i=new Image();i.onload=()=>ok(src);i.onerror=ng;i.src=src})}
 const recent=id=>S.recent.includes(id);
@@ -85,21 +86,14 @@ const remember=id=>{S.recent=[id,...S.recent.filter(x=>x!==id)].slice(0,300);sav
 /* pick from a pool, with choices */
 async function fromPool(lv){
   const P=await pool(lv.pool);
-  for(let t=0;t<8;t++){
+  for(let t=0;t<10;t++){
     let cand=P.filter(o=>!recent(o.id));if(cand.length<10)cand=P;
-    const o=rnd(cand);const info=await fileInfo(rnd(o.imgs));if(!info)continue;
+    const o=rnd(cand);let info;try{info=await fileInfo(rnd(o.imgs))}catch(e){continue}
+    if(!info)continue;
     try{await preload(info.src)}catch(e){continue}
     remember(o.id);
-    const q={...info,lat:o.lat,lon:o.lon,title:o.name,sub:(o.country||o.countries.join('／')),desc:o.desc,country:o.country};
-    if(lv.kind==='choice'){
-      const key=lv.ans==='country'?'country':'name';
-      const ans=o[key];let others=[...new Set(P.map(x=>x[key]).filter(v=>v&&v!==ans))];
-      let pick=[];
-      if(key==='name'){const same=shuffle(P.filter(x=>x.country===o.country&&x.name!==ans).map(x=>x.name));if(same.length)pick.push(same[0])}
-      pick=[...new Set([...pick,...shuffle(others)])].slice(0,3);
-      q.answer=ans;q.choices=shuffle([ans,...pick]);
-    }
-    return q;
+    return {img:info.src,ratio:info.ratio,credit:info.credit,page:info.page,lat:o.lat,lng:o.lon,
+      place:o.name,city:'',country:o.country||o.countries.join('／'),clue:o.desc?o.desc+'。':''};
   }
   throw new Error('写真が見つかりませんでした');
 }
@@ -112,10 +106,10 @@ const GOOD=/(street|road|view|building|skyline|landscape|square|neighbourhood|ne
 function km(a,b){const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 async function fromGeo(lv){
   const T=(await pool('towns')).filter(o=>o.pop>=lv.geo[0]&&o.pop<lv.geo[1]);
-  for(let t=0;t<8;t++){
+  for(let t=0;t<14;t++){
     const c=rnd(T);const ang=Math.random()*Math.PI*2,d=0.8+Math.random()*lv.off;
     const s={lat:c.lat+d/111*Math.sin(ang),lon:c.lon+d/(111*Math.cos(c.lat*Math.PI/180))*Math.cos(ang)};
-    const u=CM+`&generator=geosearch&ggscoord=${s.lat.toFixed(5)}|${s.lon.toFixed(5)}&ggsradius=4000&ggslimit=60&ggsnamespace=6&prop=imageinfo|coordinates|categories&cllimit=max&clshow=!hidden&iiprop=url|size|extmetadata|mime&iiurlwidth=1600&iiextmetadatafilter=Artist|LicenseShortName`;
+    const u=CM+`&generator=geosearch&ggscoord=${s.lat.toFixed(5)}|${s.lon.toFixed(5)}&ggsradius=${lv.rad}&ggslimit=60&ggsnamespace=6&prop=imageinfo|coordinates|categories&cllimit=max&clshow=!hidden&iiprop=url|size|extmetadata|mime&iiurlwidth=1800&iiextmetadatafilter=Artist|LicenseShortName`;
     let j;try{j=await (await fetch(u)).json()}catch(e){continue}
     const ps=Object.values(j.query?.pages||{});
     const cnt={};ps.forEach(p=>{const k=p.coordinates?.[0];if(k){const key=k.lat.toFixed(4)+','+k.lon.toFixed(4);cnt[key]=(cnt[key]||0)+1}});
@@ -129,17 +123,19 @@ async function fromGeo(lv){
     const p=rnd(good.length?good:ok2),i=p.imageinfo[0],k=p.coordinates[0];
     try{await preload(i.thumburl||i.url)}catch(e){continue}
     remember(p.title);
-    return {src:i.thumburl||i.url,page:i.descriptionurl,credit:`${strip(i.extmetadata?.Artist?.value)||'作者不明'} / ${i.extmetadata.LicenseShortName.value}`,
-      lat:k.lat,lon:k.lon,title:`${c.name}の近く`,sub:c.country,country:c.country,near:Math.round(km(k,c)),desc:p.title.replace(/^File:/,'').replace(/\.[a-z]+$/i,'')};
+    const near=km(k,c),fn=p.title.replace(/^File:/,'').replace(/\.[a-z]+$/i,'');
+    return {img:i.thumburl||i.url,ratio:(i.thumbwidth||i.width)/(i.thumbheight||i.height),page:i.descriptionurl,
+      credit:`${strip(i.extmetadata?.Artist?.value)||'作者不明'} / ${i.extmetadata.LicenseShortName.value}`,
+      lat:k.lat,lng:k.lon,place:near<3?`${c.name}の街なか`:`${c.name}から約${Math.round(near)}km`,city:c.name,country:c.country,
+      clue:`撮影者がつけた題名は「${fn}」。`};
   }
   throw new Error('写真が見つかりませんでした');
 }
-const make=lv=>lv.geo?fromGeo(lv):fromPool(lv);
+const make=key=>{const lv=LV[key];return lv.geo?fromGeo(lv):fromPool(lv)};
 
 
-function score(lv,d){return Math.round(MAXP*Math.exp(-d/lv.scale))}
-const starsOf=p=>p>=22000?3:p>=15000?2:p>=8000?1:0;
 function stat(country,good){if(!country)return;const s=S.stats[country]||{n:0,ok:0};s.n++;if(good)s.ok++;S.stats[country]=s;save()}
-function setBest(i,tot){const prev=S.best[i]||0;if(tot>prev){S.best[i]=tot;save()}return prev}
-window.Engine={ROUNDS,MAXP,LV,make,score,km,starsOf,stat,setBest,state:S};
+/* 写真とデータの読み込みが速い順に使えるよう、最初の呼び出しで一覧を温めておく */
+function warm(key){const lv=LV[key];return pool(lv.geo?'towns':lv.pool).catch(()=>null)}
+window.Engine={ROUNDS,LEVELS:Object.keys(LV),make,warm,km,stat,state:S};
 })();

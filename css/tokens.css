@@ -1,0 +1,44 @@
+/* ドコピン（仮称）デザイントークン
+   色・書体・角丸・動きの定義だけを置く。画面の作りは app.css、動きの本体は motion.css。 */
+:root {
+  /* 色 */
+  --ink: #15120f;          /* 墨。文字・枠線・黒い面 */
+  --ink-2: #2d2823;        /* 黒い面の上の区切り */
+  --paper: #f4efe4;        /* 紙。地図の陸・明るい面 */
+  --paper-2: #e8dfcc;      /* 紙の上の区切り・押した状態 */
+  --paper-3: #cdbfa3;      /* 国境線・弱い罫線 */
+  --mute: #6b6156;         /* 紙の上の補助文字（4.5:1以上） */
+  --pin: #f2431d;          /* 朱。自分のピン・主ボタン */
+  --pin-deep: #b9300f;     /* 朱の濃い側。紙の上の朱文字 */
+  --sea: #1f47c4;          /* 海。地図の地色・タイトル背景 */
+  --sea-deep: #15328f;
+  --sun: #ffd131;          /* 黄。正解の旗・得点 */
+
+  /* 書体 */
+  --font-display: "Dela Gothic One", "Zen Kaku Gothic New", sans-serif;   /* ロゴ・かなの大見出し・はんこ。画数の多い漢字はつぶれるので使わない */
+  --font-head: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif;        /* 漢字まじりの見出し（地名など）。太さ900で使う */
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-num: "Barlow Condensed", "Zen Kaku Gothic New", sans-serif;      /* 数字・英字ラベル */
+
+  /* 形 */
+  --r-s: 6px;
+  --r-m: 12px;
+  --r-l: 20px;
+  --stroke: 2px;                       /* 枠線の太さ */
+  --lift: 0 4px 0 var(--ink);          /* ボタンの厚み（影ではなく段差） */
+
+  /* 動き：長さ */
+  --t-tap: 90ms;       /* 押した瞬間 */
+  --t-fast: 180ms;     /* 小さな出入り */
+  --t-base: 320ms;     /* ふつうの出入り */
+  --t-slow: 520ms;     /* 地図の開閉・シート */
+  --t-show: 900ms;     /* 線が伸びる・見せ場 */
+  --t-count: 1300ms;   /* 数え上げ */
+
+  /* 動き：加減速 */
+  --e-out: cubic-bezier(.16, 1, .3, 1);          /* すっと止まる */
+  --e-in: cubic-bezier(.7, 0, .84, 0);           /* 落ちる・去る */
+  --e-inout: cubic-bezier(.65, 0, .35, 1);
+  --e-spring: cubic-bezier(.34, 1.56, .64, 1);   /* 少し行きすぎて戻る */
+  --e-soft-spring: cubic-bezier(.3, 1.22, .4, 1);
+}

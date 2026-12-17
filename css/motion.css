@@ -1,0 +1,132 @@
+/* 動きの本体。名前で役割がわかるキーフレームと、付けるだけで動くクラス。
+   長さと加減速は tokens.css の --t-* / --e-* を使う。 */
+
+/* ---- ピンが落ちて刺さる ---- */
+@keyframes pin-drop {
+  0%   { transform: translateY(-240px) scale(1); opacity: 0; animation-timing-function: var(--e-in); }
+  10%  { opacity: 1; }
+  52%  { transform: translateY(0) scale(1.14, .76); animation-timing-function: var(--e-out); }
+  70%  { transform: translateY(-12px) scale(.94, 1.08); animation-timing-function: var(--e-in); }
+  84%  { transform: translateY(0) scale(1.05, .93); }
+  100% { transform: none; }
+}
+@keyframes pin-shadow {
+  0%   { transform: scale(.15); opacity: 0; }
+  52%  { transform: scale(1.15); opacity: .38; }
+  70%  { transform: scale(.8); opacity: .22; }
+  100% { transform: scale(1); opacity: .32; }
+}
+@keyframes pin-ring {
+  0%   { transform: scale(.2); opacity: .9; }
+  100% { transform: scale(3.4); opacity: 0; }
+}
+/* 刺しなおし：抜けて消える */
+@keyframes pin-pull {
+  to { transform: translateY(-46px) scale(.8); opacity: 0; }
+}
+
+/* ---- 正解の旗が立つ ---- */
+@keyframes flag-rise {
+  0%   { transform: scale(0) rotate(-24deg); }
+  60%  { transform: scale(1.2) rotate(6deg); }
+  80%  { transform: scale(.94) rotate(-3deg); }
+  100% { transform: none; }
+}
+@keyframes flag-wave {
+  0%, 100% { transform: skewY(0); }
+  50% { transform: skewY(-7deg); }
+}
+
+/* ---- はんこ ---- */
+@keyframes stamp-in {
+  0%   { transform: rotate(var(--rot, -7deg)) scale(2.6); opacity: 0; }
+  55%  { transform: rotate(var(--rot, -7deg)) scale(.9); opacity: 1; }
+  75%  { transform: rotate(var(--rot, -7deg)) scale(1.06); }
+  100% { transform: rotate(var(--rot, -7deg)) scale(1); opacity: 1; }
+}
+/* はんこが押された面がわずかに沈む */
+@keyframes thud {
+  0% { transform: translateY(0); }
+  30% { transform: translateY(5px); }
+  100% { transform: translateY(0); }
+}
+
+/* ---- 数字が止まった瞬間 ---- */
+@keyframes num-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+/* ---- 出入り ---- */
+@keyframes rise-in {
+  from { transform: translateY(26px); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+@keyframes drop-in {
+  0%   { transform: translateY(-120%) rotate(-8deg); opacity: 0; }
+  60%  { transform: translateY(6%) rotate(2deg); opacity: 1; }
+  80%  { transform: translateY(-3%) rotate(-1deg); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+@keyframes pulse-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(242, 67, 29, .75); }
+  100% { box-shadow: 0 0 0 16px rgba(242, 67, 29, 0); }
+}
+@keyframes drift {
+  to { transform: translateX(-50%); }
+}
+@keyframes photo-settle {
+  from { transform: scale(1.14); }
+  to   { transform: scale(1); }
+}
+@keyframes band-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes band-out {
+  from { clip-path: inset(0 0 0 0); }
+  to   { clip-path: inset(0 0 0 100%); }
+}
+@keyframes nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(5px); }
+}
+@keyframes blink-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .25; }
+}
+
+/* ---- 付けるだけのクラス ---- */
+.a-rise   { animation: rise-in var(--t-slow) var(--e-out) both; animation-delay: calc(var(--i, 0) * 60ms + var(--d, 0ms)); }
+.a-drop   { animation: drop-in 620ms var(--e-out) both; animation-delay: calc(var(--i, 0) * 90ms + var(--d, 0ms)); }
+.a-stamp  { animation: stamp-in 420ms var(--e-in) both; animation-delay: var(--d, 0ms); }
+.a-thud   { animation: thud 260ms var(--e-out); }
+.a-pop    { animation: num-pop 320ms var(--e-out); }
+.a-shake  { animation: shake-x 360ms var(--e-out); }
+
+/* 動きを減らす設定の人には、位置だけ変えて見せる */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* 地図の上の案内札を横にゆする（海をタップしたとき） */
+@keyframes chip-shake {
+  0%, 100% { transform: translate(-50%, 0); }
+  20% { transform: translate(calc(-50% - 7px), 0); }
+  40% { transform: translate(calc(-50% + 6px), 0); }
+  60% { transform: translate(calc(-50% - 4px), 0); }
+  80% { transform: translate(calc(-50% + 2px), 0); }
+}
+.a-shake-chip { animation: chip-shake 360ms var(--e-out); }

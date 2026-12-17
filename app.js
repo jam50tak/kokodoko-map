@@ -22,18 +22,18 @@ function start(i){
   G={lv:i,L:LV[i],round:0,total:0,log:[]};nextQ=null;show('game');round();
 }
 async function round(){
-  const L=G.L;G.round++;G.answered=false;
-  $('glv').textContent=L.name;$('ground').textContent=`${G.round} / ${ROUNDS}`;$('gscore').textContent=`${G.total.toLocaleString()}点`;
+  const LVL=G.L;G.round++;G.answered=false;
+  $("glv").textContent=LVL.name;$('ground').textContent=`${G.round} / ${ROUNDS}`;$('gscore').textContent=`${G.total.toLocaleString()}点`;
   $('photo').classList.add('hide');$('photo').classList.remove('fit');$('credit').textContent='';
   $('choices').hidden=true;$('mapbox').hidden=true;$('load').hidden=false;$('loadtx').textContent='写真を探しています…';
   let q;
-  try{q=await(nextQ||make(L));}catch(e){nextQ=null;try{q=await make(L)}catch(e2){$('loadtx').innerHTML='写真を読み込めませんでした。<br>通信状況を確認して、もう一度お試しください。<br><br><button class="btn go" id="retry">もう一度</button>';$('retry').onclick=()=>{G.round--;round()};return}}
+  try{q=await(nextQ||make(LVL));}catch(e){nextQ=null;try{q=await make(LVL)}catch(e2){$('loadtx').innerHTML='写真を読み込めませんでした。<br>通信状況を確認して、もう一度お試しください。<br><br><button class="btn go" id="retry">もう一度</button>';$('retry').onclick=()=>{G.round--;round()};return}}
   nextQ=null;
-  if(!G||G.L!==L)return;
+  if(!G||G.L!==LVL)return;
   G.q=q;
   $('photo').src=q.src;$('photo').classList.remove('hide');$('load').hidden=true;
   $('credit').textContent='写真: '+q.credit;$('credit').href=q.page;
-  if(L.kind==='choice'){
+  if(LVL.kind==='choice'){
     $('choices').innerHTML=`<div class="q">${esc(L.q)}</div>`+q.choices.map((c,i)=>`<button class="ch" data-i="${i}">${esc(c)}</button>`).join('');
     $('choices').hidden=false;
   }else{
@@ -42,7 +42,7 @@ async function round(){
     if(gmark){gmap.removeLayer(gmark);gmark=null}
     gmap.setView([20,10],1);setTimeout(()=>gmap.invalidateSize(),50);
   }
-  if(G.round<ROUNDS)nextQ=make(L).catch(()=>null);
+  if(G.round<ROUNDS)nextQ=make(LVL).catch(()=>null);
 }
 function L_map(id){
   const m=L.map(id,{worldCopyJump:true,minZoom:1,zoomControl:false,attributionControl:true});
@@ -68,8 +68,8 @@ $('quit').onclick=()=>{G=null;nextQ=null;home()};
 
 function fmtKm(d){return d<1?`${Math.round(d*1000)} m`:d<100?`${d.toFixed(1)} km`:`${Math.round(d).toLocaleString()} km`}
 function result(p,d,g,ok){
-  const q=G.q,L=G.L;G.total+=p;G.log.push({name:q.title,p});
-  stat(q.country,L.kind==='choice'?ok:p>=MAXP*0.5);
+  const q=G.q,LVL=G.L;G.total+=p;G.log.push({name:q.title,p});
+  stat(q.country,LVL.kind==='choice'?ok:p>=MAXP*0.5);
   show('result');
   if(!rmap){rmap=L_map('rmap');rlayer=L.layerGroup().addTo(rmap)}
   rlayer.clearLayers();setTimeout(()=>{rmap.invalidateSize();

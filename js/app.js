@@ -21,19 +21,19 @@
   const ROUNDS = [];
   const BLOB = 'M9 23c3-10 14-15 25-12s18 9 17 19-7 17-18 19-22-2-25-11 0-11 1-15z';
   const MODES = [
-    { id: 'country', no: '01', name: '国', sub: 'どこの国？', who: 'まずはここから', q: 'ここは、どこの国？',
-      desc: '有名な観光地の写真が出る。地図で国をタップして、国が合っていれば満点。毎回ちがう写真。',
+    { id: 'country', no: '01', name: '国', sub: 'どこの国？', q: 'ここは、どこの国？',
+      desc: '有名な観光地の写真が出る。地図で国をタップして、国が合っていれば満点。',
       glyph: '<path class="g-hit" d="' + BLOB + '"/>' },
-    { id: 'city', no: '02', name: '都市', sub: 'どの街？', who: 'すこし難しい', q: 'ここは、どの街？',
-      desc: '世界の大都市の写真が出る。ピンが街に近いほど高得点。同じ国でも遠いと点は伸びない。',
+    { id: 'city', no: '02', name: '都市', sub: 'どの街？', q: 'ここは、どの街？',
+      desc: '世界の大都市の写真が出る。ピンが街に近いほど点が高い。同じ国でも遠ければ点は伸びない。',
       glyph: '<path class="g-land" d="' + BLOB + '"/><circle class="g-hit" cx="30" cy="30" r="11"/>' },
-    { id: 'place', no: '03', name: '地名', sub: 'どの場所？', who: 'もっと難しい', q: 'ここは、どの場所？',
-      desc: '世界遺産や名所の写真が出る。数十kmの差で点が変わる。',
+    { id: 'place', no: '03', name: '地名', sub: 'どの場所？', q: 'ここは、どの場所？',
+      desc: '世界遺産や名所の写真が出る。数十kmずれると点が下がる。',
       glyph: '<path class="g-land" d="' + BLOB + '"/><circle class="g-hit" cx="30" cy="30" r="5.500"/>' },
-    { id: 'coord', no: '04', name: '座標', sub: 'ピンポイント', who: 'いちばん難しい・5段階', q: 'この写真は、どこで撮った？',
-      desc: '世界の人が撮った、位置情報つきの写真が出る。地図を拡大すると道路や地名が出るので、1km単位で詰める。',
+    { id: 'coord', no: '04', name: '座標', sub: 'ピンポイント', q: 'この写真は、どこで撮った？',
+      desc: '位置情報つきの写真が出る。地図を拡大すると道路や地名が見えるので、1km単位で場所をしぼる。',
       glyph: '<path class="g-land" d="' + BLOB + '"/><path class="g-x" d="M30 12v36M12 30h36"/><circle class="g-hit" cx="30" cy="30" r="3"/>',
-      levels: ['世界の大都市の街なか。看板や建物の手がかりが多い。', '中くらいの街。文字の手がかりが減る。', '地方の町。植物や道路の形から読む。', '町から20kmほど離れた郊外や田舎。', '町から40km以上離れた場所。手がかりはわずか。'] },
+      levels: ['大都市の街なかで撮った写真が出る。看板や建物が手がかりになる。', '中くらいの街の写真が出る。文字の手がかりは少なめ。', '地方の町の写真が出る。植物や道路の形から考える。', '町から20kmほど離れた郊外や田舎の写真が出る。', '町から40km以上離れた場所の写真が出る。手がかりはほとんどない。'] },
   ];
   const SCALE = { country: 2500, city: 1200, place: 400, coord: [300, 200, 120, 60, 25] };
   const FULL = { city: 25, place: 5, coord: [2, 1, .5, .2, .1] };
@@ -139,7 +139,7 @@
       <div class="m-row" data-mode="${m.id}" style="--i:${i}">
         <button class="m-pick" role="radio" aria-checked="false">
           <span class="m-no">${m.no}</span>
-          <span><span class="m-name"><b>${m.name}</b><span>${m.sub}</span></span><span class="m-for">${m.who}</span></span>
+          <span><span class="m-name"><b>${m.name}</b><span>${m.sub}</span></span></span>
           <svg class="m-glyph" viewBox="0 0 60 60" aria-hidden="true">${m.glyph}</svg>
         </button>
         <div class="m-more"><div class="m-more-in">

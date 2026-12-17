@@ -336,3 +336,27 @@ img { display: block; }
 .peek p small { display: block; font-size: 11px; opacity: .8; margin-top: 2px; }
 /* 画面の外にある要素へフォーカスが移っても、画面全体がずれないようにする */
 #app, .screen { overflow: clip; }
+/* 写真の拡大 */
+.zoomer { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.photo.is-zoomed { cursor: move; }
+.zoombtns { position: absolute; left: 12px; top: 72px; z-index: 5; display: flex; flex-direction: column; gap: 8px; transition: opacity var(--t-base); }
+.zoombtns .iconbtn { width: 44px; height: 44px; background: rgba(21,18,15,.72); color: var(--paper); }
+.zoombtns .iconbtn:disabled { opacity: .35; }
+.s-play.is-open .zoombtns, .s-play.is-result .zoombtns, .s-play.is-result .hintbtn, .s-play.is-result .hintbox { opacity: 0; pointer-events: none; }
+/* 経過時間 */
+.hud-time { font-family: var(--font-num); font-size: 11px; font-weight: 700; line-height: 1; color: var(--mute); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.hud-time.is-cut { color: var(--pin); }
+.hud-score { height: auto; min-height: 44px; }
+/* ヒント */
+.hintbtn { position: absolute; right: 12px; top: 72px; z-index: 5; height: 44px; padding: 0 14px 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 22px; background: var(--sun); color: var(--ink); border: var(--stroke) solid var(--ink); font-weight: 900; font-size: 14px; box-shadow: 0 3px 0 var(--ink); transition: opacity var(--t-base); }
+.hintbtn svg { width: 20px; height: 20px; }
+.hintbtn:active { transform: translateY(3px); box-shadow: none; }
+.hintbtn:disabled { opacity: .5; box-shadow: none; }
+.hintbox { position: absolute; left: 64px; right: 12px; top: 124px; z-index: 5; display: none; flex-direction: column; gap: 6px; pointer-events: none; }
+.hintbox.is-on { display: flex; }
+.hintbox p { margin: 0; align-self: flex-end; max-width: 100%; background: var(--paper); color: var(--ink); border: var(--stroke) solid var(--ink); border-radius: 12px; padding: 7px 11px; font-size: 14px; font-weight: 700; line-height: 1.4; box-shadow: 0 3px 0 var(--ink); }
+.hintbox p b { font-size: 11px; font-weight: 900; color: var(--pin); margin-right: 8px; }
+.s-play.is-open .hintbox { top: 124px; }
+/* 結果の減点内訳 */
+.rs-cut { margin: 6px 0 0; font-size: 12px; font-weight: 700; color: var(--mute); min-height: 0; }
+.rs-cut:empty { display: none; }

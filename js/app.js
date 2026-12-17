@@ -21,16 +21,16 @@
   const ROUNDS = [];
   const BLOB = 'M9 23c3-10 14-15 25-12s18 9 17 19-7 17-18 19-22-2-25-11 0-11 1-15z';
   const MODES = [
-    { id: 'country', no: '01', name: '国', sub: 'どこの国？', who: 'はじめて・小学生から', q: 'ここは、どこの国？',
+    { id: 'country', no: '01', name: '国', sub: 'どこの国？', who: 'まずはここから', q: 'ここは、どこの国？',
       desc: '有名な観光地の写真が出る。地図で国をタップして、国が合っていれば満点。毎回ちがう写真。',
       glyph: '<path class="g-hit" d="' + BLOB + '"/>' },
-    { id: 'city', no: '02', name: '都市', sub: 'どの街？', who: '地理がすこし得意', q: 'ここは、どの街？',
+    { id: 'city', no: '02', name: '都市', sub: 'どの街？', who: 'すこし難しい', q: 'ここは、どの街？',
       desc: '世界の大都市の写真が出る。ピンが街に近いほど高得点。同じ国でも遠いと点は伸びない。',
       glyph: '<path class="g-land" d="' + BLOB + '"/><circle class="g-hit" cx="30" cy="30" r="11"/>' },
-    { id: 'place', no: '03', name: '地名', sub: 'どの場所？', who: '旅好き・地図好き', q: 'ここは、どの場所？',
+    { id: 'place', no: '03', name: '地名', sub: 'どの場所？', who: 'もっと難しい', q: 'ここは、どの場所？',
       desc: '世界遺産や名所の写真が出る。数十kmの差で点が変わる。',
       glyph: '<path class="g-land" d="' + BLOB + '"/><circle class="g-hit" cx="30" cy="30" r="5.500"/>' },
-    { id: 'coord', no: '04', name: '座標', sub: 'ピンポイント', who: '上級・5段階', q: 'この写真は、どこで撮った？',
+    { id: 'coord', no: '04', name: '座標', sub: 'ピンポイント', who: 'いちばん難しい・5段階', q: 'この写真は、どこで撮った？',
       desc: '世界の人が撮った、位置情報つきの写真が出る。地図を拡大すると道路や地名が出るので、1km単位で詰める。',
       glyph: '<path class="g-land" d="' + BLOB + '"/><path class="g-x" d="M30 12v36M12 30h36"/><circle class="g-hit" cx="30" cy="30" r="3"/>',
       levels: ['世界の大都市の街なか。看板や建物の手がかりが多い。', '中くらいの街。文字の手がかりが減る。', '地方の町。植物や道路の形から読む。', '町から20kmほど離れた郊外や田舎。', '町から40km以上離れた場所。手がかりはわずか。'] },
@@ -183,23 +183,118 @@
     th.style.width = tw + '%'; th.style.left = (px / 100 * (100 - tw)) + '%';
     $('panbar').style.visibility = g.over < 4 ? 'hidden' : 'visible';
   }
+  /* 写真の拡大：2本指でつまむ・ダブルタップ・＋−ボタン。拡大中は1本指で上下左右に動かす */
+  const ZMAX = 4;
+  let zz = 1, ztx = 0, zty = 0;
+  function zoomApply(anim) {
+    const w = appW(), h = appH();
+    zz = Math.max(1, Math.min(ZMAX, zz));
+    ztx = Math.min(0, Math.max(w - w * zz, ztx)); zty = Math.min(0, Math.max(h - h * zz, zty));
+    const zw = $('zoomer'); zw.style.transition = anim ? 'transform 260ms cubic-bezier(.2,.8,.2,1)' : 'none';
+    zw.style.transform = 'translate(' + ztx + 'px,' + zty + 'px) scale(' + zz + ')';
+    $('photo').classList.toggle('is-zoomed', zz > 1.01);
+    $('zoom-out').disabled = zz <= 1.01; $('zoom-in').disabled = zz >= ZMAX - .01;
+  }
+  function zoomAt(nz, cx, cy, anim) {
+    const r = $('photo').getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
+    nz = Math.max(1, Math.min(ZMAX, nz));
+    ztx = x - (x - ztx) * nz / zz; zty = y - (y - zty) * nz / zz; zz = nz; zoomApply(anim);
+  }
+  function zoomReset() { zz = 1; ztx = 0; zty = 0; if ($('zoomer')) zoomApply(false); }
   function initPan() {
-    const el = $('photo'); let down = false, lastX = 0, startX = 0, moved = 0, lastT = 0;
-    el.addEventListener('pointerdown', e => { down = true; startX = lastX = e.clientX; moved = 0; panV = 0; lastT = e.timeStamp; cancelAnimationFrame(panRaf); el.setPointerCapture(e.pointerId); });
+    const el = $('photo'), img = $('photo-img');
+    const zw = document.createElement('div'); zw.id = 'zoomer'; zw.className = 'zoomer'; img.parentNode.insertBefore(zw, img); zw.appendChild(img);
+    const zb = document.createElement('div'); zb.className = 'zoombtns';
+    zb.innerHTML = '<button class="iconbtn" id="zoom-in" aria-label="写真を拡大"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><button class="iconbtn" id="zoom-out" aria-label="写真を縮小"><svg viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>';
+    play.appendChild(zb);
+    const mid = () => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    $('zoom-in').onclick = () => { sfx.tap(); const [x, y] = mid(); zoomAt(zz * 1.6, x, y, true); };
+    $('zoom-out').onclick = () => { sfx.tap(); const [x, y] = mid(); zoomAt(zz / 1.6, x, y, true); };
+    el.addEventListener('wheel', e => { e.preventDefault(); zoomAt(zz * Math.exp(-e.deltaY / 300), e.clientX, e.clientY, false); }, { passive: false });
+    const pts = new Map(); let down = false, lastX = 0, lastY = 0, moved = 0, lastT = 0, pinch = null, lastTap = 0;
+    el.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); el.setPointerCapture(e.pointerId);
+      if (pts.size === 2) { const [p, q] = [...pts.values()]; pinch = { d: Math.hypot(p.x - q.x, p.y - q.y), z: zz }; moved = 99; return; }
+      down = true; lastX = e.clientX; lastY = e.clientY; moved = 0; panV = 0; lastT = e.timeStamp; cancelAnimationFrame(panRaf);
+    });
     el.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size >= 2) {
+        const [p, q] = [...pts.values()], d = Math.hypot(p.x - q.x, p.y - q.y);
+        zoomAt(pinch.z * d / Math.max(1, pinch.d), (p.x + q.x) / 2, (p.y + q.y) / 2, false); return;
+      }
       if (!down) return;
-      const dx = e.clientX - lastX, g = panGeom(); lastX = e.clientX; moved += Math.abs(dx);
-      if (!g.over) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      if (zz > 1.01) { ztx += dx; zty += dy; zoomApply(false); return; }
+      const g = panGeom(); if (!g.over) return;
       const d = -dx / g.over * 100; px = Math.max(0, Math.min(100, px + d));
       panV = d / Math.max(1, e.timeStamp - lastT) * 16; lastT = e.timeStamp; updatePan();
       if (moved > 24) $('panhint').classList.add('is-gone');
     });
-    const up = () => {
-      if (!down) return; down = false;
+    const up = e => {
+      pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+      if (!down) return; if (pts.size) return; down = false;
       if (moved < 8 && play.classList.contains('is-open') && S.phase === 'guess') { closeMap(); return; }
+      if (moved < 8) { /* ダブルタップで拡大・元に戻す */
+        if (e.timeStamp - lastTap < 320) { zoomAt(zz > 1.01 ? 1 : 2.5, e.clientX, e.clientY, true); lastTap = 0; } else lastTap = e.timeStamp;
+        return;
+      }
+      if (zz > 1.01) return;
       (function glide() { if (Math.abs(panV) < .05) return; px = Math.max(0, Math.min(100, px + panV)); panV *= .92; updatePan(); panRaf = requestAnimationFrame(glide); })();
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+
+  /* ---------- ヒントと時間（減点） ---------- */
+  /* 減点は「割合」で引く。ヒント1つ15%、時間は15秒をこえたら1秒0.4%（最大40%）。
+     合わせても70%までしか引かないので、当たっていれば0点にはならない */
+  const HINT_CUT = .15, TIME_FREE = 15, TIME_RATE = .004, TIME_MAX = .4, KEEP_MIN = .3;
+  let tStart = 0, tStop = 0, tTimer = 0, hints = 0;
+  const elapsed = () => ((tStop || performance.now()) - tStart) / 1000;
+  const timeCut = s => Math.min(TIME_MAX, Math.max(0, s - TIME_FREE) * TIME_RATE);
+  const keepRate = (s, h) => Math.max(KEEP_MIN, 1 - timeCut(s) - h * HINT_CUT);
+  function startClock() {
+    tStart = performance.now(); tStop = 0; clearInterval(tTimer);
+    const tick = () => { const s = elapsed(), c = timeCut(s); $('hud-time').textContent = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') + (c > 0 ? ' −' + Math.round(c * 100) + '%' : ''); $('hud-time').classList.toggle('is-cut', c > 0); };
+    tick(); tTimer = setInterval(tick, 250);
+  }
+  function stopClock() { if (!tStop) tStop = performance.now(); clearInterval(tTimer); }
+  function regionOf(lat, lng) {
+    if (lat < -10 && lng > 110) return 'オセアニア';
+    if (lng > 150 || lng < -130 && lat < 30) return 'オセアニア・太平洋';
+    if (lng < -30) return lat >= 15 ? '北アメリカ' : '中南米';
+    if (lat > 35 && lng < 40 && lng > -25) return 'ヨーロッパ';
+    if (lat > 12 && lat < 42 && lng >= 34 && lng < 63) return '中東';
+    if (lat < 37 && lng >= -20 && lng < 52) return 'アフリカ';
+    if (lat > 45 && lng >= 40 && lng < 180) return 'ロシア・中央アジア';
+    return 'アジア';
+  }
+  function hintList(r) {
+    const first = s => [...(s || '')][0] || '?', len = s => [...(s || '')].length;
+    const L = ['地域：' + regionOf(r.lat, r.lng)];
+    if (S.mode === 'country') {
+      L.push('国名は「' + first(r.country) + '」から始まる' + len(r.country) + '文字');
+      L.push('写っているのは「' + r.place + '」');
+    } else {
+      L.push('国：' + (r.country || 'わからない'));
+      if (S.mode === 'coord') L.push('近くの都市：' + r.city);
+      else if (S.mode === 'city') L.push('都市名は「' + first(r.place) + '」から始まる' + len(r.place) + '文字');
+      else L.push(r.clue ? '説明：' + r.clue : '名前は「' + first(r.place) + '」から始まる');
+    }
+    return L;
+  }
+  function renderHints() {
+    const r = ROUNDS[S.round], L = hintList(r), box = $('hintbox'), b = $('btn-hint');
+    box.innerHTML = ''; L.slice(0, hints).forEach((t, i) => { const p = document.createElement('p'); const k = document.createElement('b'); k.textContent = 'ヒント' + (i + 1); p.append(k, document.createTextNode(t)); box.appendChild(p); });
+    box.classList.toggle('is-on', hints > 0);
+    b.disabled = hints >= L.length;
+    $('hint-label').textContent = hints >= L.length ? 'ヒントおわり' : 'ヒント −' + Math.round(HINT_CUT * 100) + '%';
+  }
+  function useHint() {
+    if (S.phase !== 'guess' && S.phase !== 'intro') return;
+    const L = hintList(ROUNDS[S.round]); if (hints >= L.length) return;
+    hints++; sfx.tap(); FX.buzz(8); renderHints(); FX.replay($('hintbox').lastChild, 'a-rise');
   }
 
   /* ---------- プレイ ---------- */
@@ -265,7 +360,8 @@
     const cr = $('credit'); cr.textContent = ''; const ca = document.createElement('a');
     ca.href = r.page; ca.target = '_blank'; ca.rel = 'noopener'; ca.textContent = '写真: ' + r.credit + '（Wikimedia Commons）'; cr.appendChild(ca);
     setTiles(S.mode !== 'country');
-    px = 50; updatePan(); FX.replay($('photo'), 'is-settle');
+    px = 50; updatePan(); zoomReset(); FX.replay($('photo'), 'is-settle');
+    hints = 0; renderHints(); stopClock(); $('hud-time').textContent = '0:00'; $('hud-time').classList.remove('is-cut');
     $('panhint').classList.toggle('is-gone', S.round > 0);
     $('hud-mode').textContent = m.name; $('hud-no').textContent = S.round + 1; $('hud-score').textContent = fmt(S.total);
     document.querySelectorAll('#pips i').forEach((p, i) => { p.className = i < S.round ? 'is-done' : i === S.round ? 'is-now' : ''; });
@@ -281,7 +377,7 @@
     intro.classList.add('is-out');
     await wait(330); if (my !== token) return;
     intro.classList.remove('is-on', 'is-out');
-    S.phase = 'guess';
+    S.phase = 'guess'; startClock();
     if (S.round === 0) FX.replay($('dock'), 'is-nudge');
   }
   function openMap() {
@@ -319,7 +415,12 @@
     if (S.phase !== 'guess' || !S.guess) return;
     S.phase = 'reveal'; const my = token;
     const r = ROUNDS[S.round], g = S.guess, ans = { lat: r.lat, lng: FX.nearLng(r.lng, g.lng) };
-    const km = FX.distanceKm(g, ans), hit = r.cid ? !!(S.picked && S.picked.id === r.cid) : km < 30, pts = score(km, hit), v = verdict(pts, hit), d = FX.formatDist(km);
+    stopClock();
+    const km = FX.distanceKm(g, ans), hit = r.cid ? !!(S.picked && S.picked.id === r.cid) : km < 30, base = score(km, hit), v = verdict(base, hit), d = FX.formatDist(km);
+    const secs = elapsed(), keep = keepRate(secs, hints), pts = base > 0 ? Math.max(1, Math.round(base * keep)) : 0;
+    const cuts = []; if (timeCut(secs) > 0) cuts.push('時間 −' + Math.round(timeCut(secs) * 100) + '%'); if (hints) cuts.push('ヒント' + hints + '回 −' + Math.round(hints * HINT_CUT * 100) + '%');
+    $('rs-cut').textContent = cuts.length && base > 0 ? '元の点 ' + fmt(base) + '　' + cuts.join('・') + (keep === KEEP_MIN ? '（減点は70%まで）' : '') : '';
+    $('hintbox').classList.remove('is-on');
     sfx.select(); FX.buzz(12);
     $('rs-place').textContent = r.place; $('rs-where').textContent = [r.country, r.city].filter(Boolean).join('・');
     $('rs-unit').textContent = d.unit; $('stamp-text').textContent = v.t; $('stamp').classList.toggle('is-best', !!v.best);
@@ -355,7 +456,7 @@
     await FX.countUp($('rs-pts'), pts, { dur: 1300, onUpdate: x => { $('rs-barfill').style.width = (x / 50) + '%'; } });
     if (my !== token) return;
     if (pts >= 4000) sfx.fanfare(pts >= 4990 ? 2 : 1);
-    S.results.push({ r, g, ans, km, pts, hit }); const from = S.total; S.total += pts;
+    S.results.push({ r, g, ans, km, pts, hit, hints, secs }); const from = S.total; S.total += pts;
     $('rsheet').classList.add('is-done');
     document.querySelectorAll('#pips i')[S.round].className = 'is-done';
     FX.countUp($('hud-score'), S.total, { from, dur: 600, tick: false });
@@ -385,10 +486,11 @@
     $('dock-tab').onclick = closeMap;
     $('btn-confirm').onclick = confirmGuess;
     $('btn-next').onclick = nextRound;
-    $('btn-quit').onclick = () => { sfx.tap(); token++; S.phase = 'idle'; go('title', refreshBest); };
+    $('btn-quit').onclick = () => { sfx.tap(); stopClock(); token++; S.phase = 'idle'; go('title', refreshBest); };
     $('thumb').onclick = () => { sfx.tap(); $('peek').classList.add('is-on'); };
     $('peek-close').onclick = () => { sfx.tap(); $('peek').classList.remove('is-on'); };
     initPan();
+    $('btn-hint').onclick = useHint;
   }
 
   /* ---------- 合計 ---------- */

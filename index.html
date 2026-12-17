@@ -79,12 +79,14 @@
         <span class="hud-no"><b id="hud-no">1</b><i>/5</i></span>
         <span class="pips" id="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </div>
-      <div class="hud-score"><span class="lbl">SCORE</span><b id="hud-score">0</b></div>
+      <div class="hud-score"><span class="lbl">SCORE</span><b id="hud-score">0</b><span class="hud-time" id="hud-time">0:00</span></div>
     </header>
 
     <div class="panbar" id="panbar" aria-hidden="true"><i id="panthumb"></i></div>
     <p class="panhint" id="panhint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>なぞって見回す</p>
     <p class="credit" id="credit"></p>
+    <button class="hintbtn" id="btn-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.4-1.600 1-2.100A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"/></svg><span id="hint-label">ヒント</span></button>
+    <div class="hintbox" id="hintbox" aria-live="polite"></div>
 
     <div class="intro" id="intro" aria-hidden="true">
       <div class="intro-band"><span class="lbl" id="intro-sub">ROUND 1 / 5</span><strong id="intro-main">第1問</strong><span class="intro-q" id="intro-q">ここは、どこの国？</span></div>
@@ -117,6 +119,7 @@
         <div class="rs-num rs-num-pts"><span class="lbl">とくてん</span><p><b id="rs-pts">0</b><i>/ 5,000</i></p></div>
       </div>
       <div class="rs-bar" aria-hidden="true"><i id="rs-barfill"></i><s></s><s></s><s></s><s></s></div>
+      <p class="rs-cut" id="rs-cut"></p>
       <p class="rs-clue" id="rs-clue"></p>
       <button class="btn btn-ink btn-xl" id="btn-next"><span id="btn-next-label">つぎの写真へ</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
@@ -149,9 +152,9 @@
     <div class="modal-sheet" role="dialog" aria-label="あそびかた">
       <h2 class="h-display">あそびかた</h2>
       <ol class="howto">
-        <li><b>1</b><p><strong>写真を見る</strong>建物、文字、植物、道路。手がかりを探す。</p></li>
+        <li><b>1</b><p><strong>写真を見る</strong>建物、文字、植物、道路。2本指やダブルタップで拡大できる。</p></li>
         <li><b>2</b><p><strong>地図にピンを刺す</strong>右下の地図をひらいて、ここだと思う場所をタップ。</p></li>
-        <li><b>3</b><p><strong>近いほど高得点</strong>1問5,000点。5問の合計で称号が決まる。</p></li>
+        <li><b>3</b><p><strong>近いほど高得点</strong>1問5,000点。15秒をすぎると少しずつ、ヒントを見ると15%ずつ減点（減点は最大70%）。</p></li>
       </ol>
       <button class="btn btn-ink btn-xl" id="howto-close"><span>わかった</span></button>
     </div>

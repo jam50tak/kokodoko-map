@@ -6,7 +6,7 @@
   const app = $('app'), play = $('s-play');
 
   /* ---------- 出題（engine.js が毎回ネットから写真を取ってくる） ---------- */
-  const E = window.Engine, N = E.ROUNDS;
+  const E = window.Engine, N = E.ROUNDS, MAXP = 10000;  /* 1問の満点 */
   let Q = [], qGame = 0;
   const qKey = () => S.mode === 'coord' ? 'coord' + S.level : S.mode;
   /* i問目を取る。同じゲームの中で一度だけ取りに行き、結果を使い回す */
@@ -52,7 +52,7 @@
     return { t: 'ちきゅうはひろい' };
   }
   function rank(total) {
-    const r = total / 25000;
+    const r = total / (N * MAXP);
     if (r >= .9) return { t: 'ちきゅうマスター', lv: 3, best: true };
     if (r >= .7) return { t: 'たびじょうず', lv: 2 };
     if (r >= .45) return { t: 'いいセンス', lv: 1 };
@@ -66,7 +66,7 @@
   const modeOf = id => MODES.find(m => m.id === id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Math.round(n).toLocaleString('en-US');
-  const bestKey = () => 'dokopin.best.' + S.mode + (S.mode === 'coord' ? S.level : '');
+  const bestKey = () => 'dokopin.best10k.' + S.mode + (S.mode === 'coord' ? S.level : '');
   const getBest = k => { try { return parseInt(localStorage.getItem(k || bestKey()), 10) || 0; } catch (e) { return 0; } };
 
   /* ---------- 寸法 ---------- */
@@ -128,7 +128,7 @@
   }
   function refreshBest() {
     let best = 0;
-    ['country', 'city', 'place', 'coord1', 'coord2', 'coord3', 'coord4', 'coord5'].forEach(k => { best = Math.max(best, getBest('dokopin.best.' + k)); });
+    ['country', 'city', 'place', 'coord1', 'coord2', 'coord3', 'coord4', 'coord5'].forEach(k => { best = Math.max(best, getBest('dokopin.best10k.' + k)); });
     $('t-best').textContent = best ? fmt(best) : '—';
   }
 
@@ -416,7 +416,7 @@
     S.phase = 'reveal'; const my = token;
     const r = ROUNDS[S.round], g = S.guess, ans = { lat: r.lat, lng: FX.nearLng(r.lng, g.lng) };
     stopClock();
-    const km = FX.distanceKm(g, ans), hit = r.cid ? !!(S.picked && S.picked.id === r.cid) : km < 30, base = score(km, hit), v = verdict(base, hit), d = FX.formatDist(km);
+    const km = FX.distanceKm(g, ans), hit = r.cid ? !!(S.picked && S.picked.id === r.cid) : km < 30, base5 = score(km, hit), base = base5 * 2, v = verdict(base5, hit), d = FX.formatDist(km);
     const secs = elapsed(), keep = keepRate(secs, hints), pts = base > 0 ? Math.max(1, Math.round(base * keep)) : 0;
     const cuts = []; if (timeCut(secs) > 0) cuts.push('時間 −' + Math.round(timeCut(secs) * 100) + '%'); if (hints) cuts.push('ヒント' + hints + '回 −' + Math.round(hints * HINT_CUT * 100) + '%');
     $('rs-cut').textContent = cuts.length && base > 0 ? '元の点 ' + fmt(base) + '　' + cuts.join('・') + (keep === KEEP_MIN ? '（減点は70%まで）' : '') : '';
@@ -453,9 +453,9 @@
     FX.replay($('stamp'), 'a-stamp'); setTimeout(() => { sfx.stamp(); FX.buzz(22); FX.replay($('rsheet'), 'a-thud'); }, 230);
     await wait(300); if (my !== token) return;
     FX.countUp($('rs-dist'), d.num, { dur: 800, tick: false, format: x => d.unit === 'km' && d.num < 10 ? (Math.round(x * 10) / 10).toFixed(1) : fmt(x) });
-    await FX.countUp($('rs-pts'), pts, { dur: 1300, onUpdate: x => { $('rs-barfill').style.width = (x / 50) + '%'; } });
+    await FX.countUp($('rs-pts'), pts, { dur: 1300, onUpdate: x => { $('rs-barfill').style.width = (x / MAXP * 100) + '%'; } });
     if (my !== token) return;
-    if (pts >= 4000) sfx.fanfare(pts >= 4990 ? 2 : 1);
+    if (pts >= 8000) sfx.fanfare(pts >= 9980 ? 2 : 1);
     S.results.push({ r, g, ans, km, pts, hit, hints, secs }); const from = S.total; S.total += pts;
     $('rsheet').classList.add('is-done');
     document.querySelectorAll('#pips i')[S.round].className = 'is-done';
@@ -500,7 +500,7 @@
     $('f-modeline').textContent = m.name + (S.mode === 'coord' ? ' Lv' + S.level : '') + ' ・ 5 ROUNDS';
     $('f-total').textContent = '0'; $('f-best').textContent = '';
     $('f-rank').classList.remove('a-stamp', 'is-best');
-    $('f-list').innerHTML = S.results.map((x, i) => { const d = FX.formatDist(x.km); return `<li><span class="n">${i + 1}</span><span class="p">${esc(x.r.place)}</span><span class="d">${d.num.toLocaleString('en-US')} ${d.unit}</span><span class="s">${fmt(x.pts)}</span><span class="b"><i data-w="${x.pts / 50}"></i></span></li>`; }).join('');
+    $('f-list').innerHTML = S.results.map((x, i) => { const d = FX.formatDist(x.km); return `<li><span class="n">${i + 1}</span><span class="p">${esc(x.r.place)}</span><span class="d">${d.num.toLocaleString('en-US')} ${d.unit}</span><span class="s">${fmt(x.pts)}</span><span class="b"><i data-w="${x.pts / MAXP * 100}"></i></span></li>`; }).join('');
     if (!fmap) { fmap = FX.createMap($('fmap')); }
     finalLayers.forEach(l => { if (l.remove) l.remove(); else fmap.removeLayer(l); }); finalLayers = [];
     fmap.invalidateSize({ pan: false });

@@ -379,4 +379,4 @@ img { display: block; }
 .has-long .m-row .m-name b { font-size: 32px; }
 .s-play.is-open .hintbox, .s-play.is-result .hintbox { opacity: 0; pointer-events: none; }
 /* 合計の称号は漢字なので、つぶれない書体にする */
-#f-rank { font-family: var(--font-head); font-weight: 900; }
+#f-rank, #stamp { font-family: var(--font-head); font-weight: 900; }

@@ -68,12 +68,12 @@
     return km <= full ? 5000 : Math.round(5000 * Math.exp(-(km - full) / sc));
   }
   function verdict(pts, hit) {
-    if (S.mode === 'country') return hit ? { t: 'せいかい', best: true } : { t: 'ざんねん' };
-    if (pts >= 4990) return { t: 'どんぴしゃ', best: true };
-    if (pts >= 4000) return { t: 'かなりちかい' };
-    if (pts >= 2500) return { t: 'おしい' };
-    if (pts >= 800) return { t: 'まだとおい' };
-    return { t: 'ちきゅうはひろい' };
+    if (S.mode === 'country') return hit ? { t: '正解', best: true } : { t: '残念' };
+    if (pts >= 4750) return { t: 'ドンピシャ', best: true };
+    if (pts >= 4000) return { t: 'かなり近い' };
+    if (pts >= 2500) return { t: '惜しい' };
+    if (pts >= 800) return { t: 'まだ遠い' };
+    return { t: '地球は広い' };
   }
   function rank(total) {
     const r = total / (N * MAXP);
@@ -540,7 +540,7 @@
     FX.countUp($('rs-dist'), d.num, { dur: 800, tick: false, format: x => d.unit === 'km' && d.num < 10 ? (Math.round(x * 10) / 10).toFixed(1) : fmt(x) });
     await FX.countUp($('rs-pts'), pts, { dur: 1300, onUpdate: x => { $('rs-barfill').style.width = (x / MAXP * 100) + '%'; } });
     if (my !== token) return;
-    if (pts >= 8000) sfx.fanfare(pts >= 9980 ? 2 : 1);
+    if (pts >= 8000) sfx.fanfare(pts >= 9500 ? 2 : 1);
     S.results.push({ r, g, ans, km, pts, hit, hints, secs }); const from = S.total; S.total += pts;
     $('rsheet').classList.add('is-done');
     document.querySelectorAll('#pips i')[S.round].className = 'is-done';

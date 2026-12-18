@@ -176,6 +176,8 @@
   }
   function renderModes() {
     const list = $('m-list');
+    /* 4文字の名前があるときは、並びがそろうよう全部の名前を同じ小さめの大きさにする */
+    list.classList.toggle('has-long', modes().some(m => [...m.name].length > 3));
     list.innerHTML = modes().map((m, i) => `
       <div class="m-row${[...m.name].length > 3 ? ' is-long' : ''}" data-mode="${m.id}" style="--i:${i}">
         <button class="m-pick" role="radio" aria-checked="false">

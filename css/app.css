@@ -376,5 +376,5 @@ img { display: block; }
 .t-actions .btn-paper:active { box-shadow: 0 0 0 var(--pin); }
 .btn-paper:disabled { opacity: .7; }
 .m-name b { white-space: nowrap; }
-.m-row.is-long .m-name b { font-size: 32px; }
+.has-long .m-row .m-name b { font-size: 32px; }
 .s-play.is-open .hintbox, .s-play.is-result .hintbox { opacity: 0; pointer-events: none; }

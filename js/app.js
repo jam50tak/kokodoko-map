@@ -370,7 +370,7 @@
     box.innerHTML = ''; L.slice(0, hints).forEach((t, i) => { const p = document.createElement('p'); const k = document.createElement('b'); k.textContent = 'ヒント' + (i + 1); p.append(k, document.createTextNode(t)); box.appendChild(p); });
     box.classList.toggle('is-on', hints > 0);
     b.disabled = hints >= L.length;
-    $('hint-label').textContent = hints >= L.length ? 'ヒントおわり' : 'ヒント −' + Math.round(HINT_CUT * 100) + '%';
+    $('hint-label').textContent = hints >= L.length ? 'ヒントおわり' : 'ヒント';
   }
   function useHint() {
     if (S.phase !== 'guess' && S.phase !== 'intro') return;

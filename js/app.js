@@ -309,29 +309,38 @@
     if (lat > 45 && lng >= 40 && lng < 180) return 'ロシア・中央アジア';
     return 'アジア';
   }
-  /* Wikipediaの冒頭文から、場所の特徴を1〜2文。名前と地名は〇〇で伏せる */
-  function aboutHint(r) {
-    let t = (r.about || '').replace(/（[^）]*）|\([^)]*\)|「[^」]*」/g, '').replace(/\s+/g, '');
-    let ss = t.split('。').map(s => s.trim()).filter(s => s.length > 6);
+  /* Wikipediaの冒頭文から、場所の特徴を1〜2文選ぶ。地名は〇〇で伏せる（keepName=false なら名前も伏せる） */
+  function aboutHint(r, keepName) {
+    const t = (r.about || '').replace(/（[^）]*）|\([^)]*\)/g, '').replace(/\s+/g, '');
+    let ss = t.split('。').map(s => s.trim()).filter(s => s.length >= 15 && !/駅番号|郵便番号|^旧称/.test(s));
     if (!ss.length) return '';
-    if (ss.length > 1 && /(にある|に位置|に所在|の[市町村区]|の都市|の首都|県の|州の)/.test(ss[0])) ss = ss.slice(1);
-    let out = ''; for (const s of ss) { if (out && (out + s).length > 95) break; out += s + '。'; if (out.length > 60) break; }
+    const loc = /(にある|に位置|に所在|に鎮座|の[市町村区]|の都市|の首都|県の|州の)/;
+    const fame = /(有名|知られ|呼ばれ|世界遺産|国宝|日本一|日本最|最も|最大|最古|名所|象徴|総本|ランドマーク|指定)/;
+    let pick = ss.filter(s => fame.test(s));
+    if (!pick.length) pick = ss.length > 1 && loc.test(ss[0]) ? ss.slice(1) : ss;
+    let out = ''; for (const s of pick) { if (out && (out + s).length > 100) break; out += s + '。'; if (out.length > 55) break; }
     const core = s => (s || '').replace(/(神社|神宮|大社|寺|院|城|駅|公園|タワー|橋|山|湖|島|市|町|村|区|県|府|都|州)$/, '');
-    const names = [r.place, core(r.place), r.city, core(r.city), r.country, core(r.country), r.pref, core(r.pref)];
+    const names = [r.city, core(r.city), r.country, core(r.country), r.pref, core(r.pref)];
+    if (!keepName) names.push(r.place, core(r.place));
     if (S.region === 'jp') JP.NAMES.slice(1).forEach(n => names.push(n, core(n)));
+    let keep = keepName && r.place ? r.place : null;
+    if (keep) out = out.split(keep).join('\u0001');
     names.filter(n => n && [...n].length >= 2).sort((x, y) => y.length - x.length).forEach(n => { out = out.split(n).join('〇〇'); });
-    if (S.region === 'jp') out = out.replace(/[一-龥々ヶ]{1,5}(?=[市町村郡区])/g, '〇〇');
+    if (S.region === 'jp') out = out.replace(/[一-龥々ヶ]{1,5}(?=[市町村郡](?![場民長立営]))/g, '〇〇');
     out = out.replace(/(〇〇)+/g, '〇〇');
-    return out.length > 8 ? out : '';
+    if (keep) out = out.split('\u0001').join(keep);
+    if (out.length <= 8) return '';
+    return keepName && r.place && !out.includes(r.place) ? '「' + r.place + '」。' + out : out;
   }
   function hintList(r) {
     const first = s => [...(s || '')][0] || '?', len = s => [...(s || '')].length;
     if (S.region === 'jp') {
       const L = ['地方：' + (r.region || 'わからない')];
-      const ab = S.mode === 'coord' ? '' : aboutHint(r);
+      /* 2つ目：写っている場所の名前と有名な点、3つ目：都道府県（ユーザー指定の順） */
+      const ab = S.mode === 'coord' ? '' : aboutHint(r, S.mode !== 'city');
       if (S.mode === 'country') {
-        const n = r.cid ? JP.neighbors(r.cid) : [], nt = n.length ? 'となりの都道府県：' + n.join('、') : '陸でつながるとなりの都道府県はない';
-        if (ab) { L.push('この場所：' + ab); L.push(nt); } else { L.push(nt); L.push('写っているのは「' + r.place + '」'); }
+        L.push(ab ? 'この場所：' + ab : '写っているのは「' + r.place + '」');
+        L.push('都道府県：' + (r.pref || 'わからない'));
       }
       else if (ab) { L.push('この場所：' + ab); L.push('都道府県：' + (r.pref || 'わからない')); }
       else {

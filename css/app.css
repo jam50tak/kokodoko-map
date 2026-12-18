@@ -377,3 +377,4 @@ img { display: block; }
 .btn-paper:disabled { opacity: .7; }
 .m-name b { white-space: nowrap; }
 .m-row.is-long .m-name b { font-size: 32px; }
+.s-play.is-open .hintbox, .s-play.is-result .hintbox { opacity: 0; pointer-events: none; }

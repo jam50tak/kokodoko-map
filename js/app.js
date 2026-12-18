@@ -313,7 +313,11 @@
     const first = s => [...(s || '')][0] || '?', len = s => [...(s || '')].length;
     if (S.region === 'jp') {
       const L = ['地方：' + (r.region || 'わからない')];
-      if (S.mode === 'country') { L.push('名前は「' + first(r.pref) + '」から始まる'); L.push('写っているのは「' + r.place + '」'); }
+      if (S.mode === 'country') {
+        const n = r.cid ? JP.neighbors(r.cid) : [];
+        L.push(n.length ? 'となりの都道府県：' + n.join('、') : '陸でつながるとなりの都道府県はない');
+        L.push('写っているのは「' + r.place + '」');
+      }
       else {
         L.push('都道府県：' + (r.pref || 'わからない'));
         if (S.mode === 'coord') L.push('近くの市町村：' + r.city);

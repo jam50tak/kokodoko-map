@@ -33,6 +33,16 @@
     if (!f && slack) for (const k of [.5, 1]) { for (let a = 0; a < 8 && !f; a++) f = hit(ll.lng + Math.cos(a * Math.PI / 4) * slack * k, ll.lat + Math.sin(a * Math.PI / 4) * slack * k); if (f) break; }
     return as(f);
   }
+  /* となりの都道府県（境目の点を共有しているもの） */
+  let nb = null;
+  function neighbors(id) {
+    if (!nb) {
+      const at = new Map(); nb = {};
+      for (const f of window.DOKO_JAPAN.features) for (const p of f.geometry.coordinates) for (const c of (p[0] || [])) { const k = c[0] + ',' + c[1]; if (!at.has(k)) at.set(k, new Set()); at.get(k).add(f.id); }
+      for (const s of at.values()) if (s.size > 1) for (const x of s) for (const y of s) if (x !== y) (nb[x] = nb[x] || new Set()).add(y);
+    }
+    return [...(nb[id] || [])].sort().map(x => NAMES[+x]);
+  }
   const byId = id => { const w = index().find(w => w.f.id === id); return as(w && w.f); };
   /* 都道府県の境目を地図に描く（on=false で消す） */
   function showBorders(map, on) {
@@ -44,5 +54,5 @@
     if (on && !map.hasLayer(borders)) borders.addTo(map);
     if (!on && map.hasLayer(borders)) map.removeLayer(borders);
   }
-  window.DokoJP = { load, find, byId, showBorders, BOUNDS, NAMES, REGION };
+  window.DokoJP = { load, find, byId, neighbors, showBorders, BOUNDS, NAMES, REGION };
 })();

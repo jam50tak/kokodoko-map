@@ -6,13 +6,13 @@
   let ready = null, idx = null, borders = null;
   function load() {
     if (window.DOKO_JAPAN) return Promise.resolve();
-    return ready || (ready = new Promise((ok, ng) => { const s = document.createElement('script'); s.src = 'data/japan.js'; s.onload = ok; s.onerror = () => { ready = null; ng(new Error('japan data')); }; document.head.appendChild(s); }));
+    return ready || (ready = new Promise((ok, ng) => { const s = document.createElement('script'); s.src = 'data/japan.js?v=2'; s.onload = ok; s.onerror = () => { ready = null; ng(new Error('japan data')); }; document.head.appendChild(s); }));
   }
   function index() {
     if (idx) return idx;
     idx = window.DOKO_JAPAN.features.map(f => {
       let x0 = 999, x1 = -999, y0 = 99, y1 = -99;
-      for (const p of f.geometry.coordinates) for (const c of p[0]) { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); }
+      for (const p of f.geometry.coordinates) for (const c of (p[0] || [])) { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); }
       return { f, x0, x1, y0, y1 };
     });
     return idx;
@@ -21,7 +21,7 @@
   function hit(x, y) {
     for (const w of index()) {
       if (x < w.x0 || x > w.x1 || y < w.y0 || y > w.y1) continue;
-      for (const p of w.f.geometry.coordinates) if (inRing(x, y, p[0])) return w.f;
+      for (const p of w.f.geometry.coordinates) if (p[0] && inRing(x, y, p[0])) return w.f;
     }
     return null;
   }

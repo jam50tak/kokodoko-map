@@ -414,7 +414,7 @@
     $('photo-img').src = r.img; $('thumb-img').src = r.img; $('peek-img').src = r.img;
     const cr = $('credit'); cr.textContent = ''; const ca = document.createElement('a');
     ca.href = r.page; ca.target = '_blank'; ca.rel = 'noopener'; ca.textContent = '写真: ' + r.credit + '（Wikimedia Commons）'; cr.appendChild(ca);
-    setTiles(S.mode !== 'country' || S.region === 'jp'); JP.showBorders(map, S.region === 'jp');
+    setTiles(S.mode !== 'country'); JP.showBorders(map, S.region === 'jp');
     px = 50; updatePan(); zoomReset(); FX.replay($('photo'), 'is-settle');
     hints = 0; renderHints(); stopClock(); $('hud-time').textContent = '0:00'; $('hud-time').classList.remove('is-cut');
     $('panhint').classList.toggle('is-gone', S.round > 0);

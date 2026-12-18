@@ -177,7 +177,7 @@
   function renderModes() {
     const list = $('m-list');
     list.innerHTML = modes().map((m, i) => `
-      <div class="m-row" data-mode="${m.id}" style="--i:${i}">
+      <div class="m-row${[...m.name].length > 3 ? ' is-long' : ''}" data-mode="${m.id}" style="--i:${i}">
         <button class="m-pick" role="radio" aria-checked="false">
           <span class="m-no">${m.no}</span>
           <span><span class="m-name"><b>${m.name}</b><span>${m.sub}</span></span></span>

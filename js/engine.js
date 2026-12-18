@@ -37,7 +37,7 @@ const WD='https://query.wikidata.org/sparql?format=json&query=';
 const CM='https://commons.wikimedia.org/w/api.php?format=json&origin=*&action=query';
 const pt=s=>{const m=/Point\(([-\d.]+) ([-\d.]+)\)/.exec(s||'');return m?{lon:+m[1],lat:+m[2]}:null};
 const fileOf=u=>decodeURIComponent(u.split('Special:FilePath/')[1]||'').replace(/_/g,' ');
-async function sparql(q){const r=await fetch(WD+encodeURIComponent(q));if(!r.ok)throw new Error('wd '+r.status);return (await r.json()).results.bindings}
+async function sparql(q){for(let k=0;;k++){try{const r=await fetch(WD+encodeURIComponent(q));if(!r.ok)throw new Error('wd '+r.status);return (await r.json()).results.bindings}catch(err){if(k>=1)throw err;await new Promise(ok=>setTimeout(ok,1500))}}}
 const LAB='SERVICE wikibase:label { bd:serviceParam wikibase:language "ja,en". }';
 /* 初級用：子どもでも知っている名所（Wikidata ID）。写真と国は毎回Wikidataから取る */
 const FAMOUS='Q64436 Q134883 Q243 Q44440 Q37200 Q10288 Q39671 Q45178 Q9202 Q47476 Q12506 Q5788 Q39231 Q39054 Q118841 Q10285 Q34221 Q48435 Q83125 Q80290 Q12512 Q676203 Q9141 Q213360 Q83063 Q183536 Q82425 Q129846 Q188754 Q83497 Q43473 Q42798 Q4152 Q20892 Q185382 Q133274 Q740066 Q20350 Q71229 Q191763 Q482485 Q221716 Q12495 Q79961 Q724970 Q12501 Q548679 Q41225 Q695604 Q5859 Q19675 Q54495 Q11259 Q35525 Q513 Q5933 Q36332 Q213559 Q2946 Q14452 Q152072 Q172077 Q125445 Q212065 Q180901 Q217265 Q172613 Q33910 Q7296 Q131330 Q38095 Q43278 Q83101 Q190128 Q5317 Q130958 Q80299 Q1374 Q187197 Q134140 Q220915 Q408318 Q223207 Q239477 Q864862 Q183113 Q204871 Q62939 Q69134 Q105893254 Q367943 Q41346 Q208760 Q180376 Q464535 Q11819 Q69992 Q214619 Q29466 Q180422 Q42182 Q11274 Q9188 Q172822 Q129296 Q160659 Q62378 Q641 Q1722 Q2981 Q41116 Q7343 Q4176 Q1045876 Q191739 Q29317 Q18068 Q270983 Q1484 Q28785 Q977422 Q99309 Q189849 Q181324 Q321242 Q131633 Q390275 Q460367 Q873769 Q47721 Q33200 Q187635 Q615183 Q272153 Q215003 Q714828 Q826551 Q836531 Q940843 Q648902 Q5643426 Q421678 Q454019 Q2638276 Q182147 Q1258473 Q7698761 Q21083961';
@@ -53,7 +53,7 @@ const QUERIES={
   VALUES ?ct { wd:Q515 wd:Q1549591 wd:Q5119 wd:Q1637706 wd:Q200250 wd:Q174844 }
   ?item wdt:P31 ?ct; wdt:P18 ?img; wdt:P17 ?c; wdt:P625 ?coord; wikibase:sitelinks ?sl. FILTER(?sl >= 150) ${NOW} ${LAB} }`,
  jlm:`SELECT ?item ?itemLabel ?itemDescription ?img ?coord ?sl WHERE {
-  VALUES ?t { wd:Q570116 wd:Q23413 wd:Q5393308 wd:Q845945 wd:Q1107656 wd:Q8502 wd:Q12280 wd:Q11303 wd:Q46169 wd:Q23397 wd:Q34038 wd:Q40080 wd:Q8072 wd:Q12323 wd:Q2319498 wd:Q4989906 wd:Q1440300 wd:Q11166728 wd:Q483110 wd:Q55488 wd:Q15243209 wd:Q160742 wd:Q697295 wd:Q2977 wd:Q1088552 }
+  VALUES ?t { wd:Q570116 wd:Q23413 wd:Q5393308 wd:Q845945 wd:Q1107656 wd:Q8502 wd:Q12280 wd:Q11303 wd:Q46169 wd:Q23397 wd:Q34038 wd:Q40080 wd:Q8072 wd:Q12323 wd:Q2319498 wd:Q4989906 wd:Q1440300 wd:Q11166728 wd:Q55488 wd:Q15243209 wd:Q160742 wd:Q697295 wd:Q2977 wd:Q1088552 }
   ?item wdt:P31 ?t; wdt:P17 wd:Q17; wdt:P18 ?img; wdt:P625 ?coord; wikibase:sitelinks ?sl. FILTER(?sl >= 8) ${LAB} }`,
  jcity:`SELECT ?item ?itemLabel ?itemDescription ?img ?coord ?sl WHERE {
   VALUES ?t { wd:Q494721 wd:Q1059478 wd:Q137773 }
@@ -66,8 +66,13 @@ const QUERIES={
 };
 const pools={};
 const NOPIC=/(collage|montage|collection|landmarks|map|flag|coat|logo|skyline_mosaic)/i;
-async function pool(name){
-  if(pools[name])return pools[name];
+/* 同じ一覧を同時に何度も取りに行かない（Wikidataに断られるのを防ぐ） */
+const inflight={};
+function pool(name){
+  if(pools[name])return Promise.resolve(pools[name]);
+  return inflight[name]||(inflight[name]=loadPool(name).finally(()=>{delete inflight[name]}));
+}
+async function loadPool(name){
   if(name==='jfamous'||name==='jknown'){
     const J=await pool('jlm');return pools[name]=J.filter(o=>name==='jfamous'?o.sl>=15:o.sl<15);
   }

@@ -375,3 +375,5 @@ img { display: block; }
 .t-actions .btn-paper { margin-top: 12px; box-shadow: 0 4px 0 var(--pin); border-color: var(--paper); }
 .t-actions .btn-paper:active { box-shadow: 0 0 0 var(--pin); }
 .btn-paper:disabled { opacity: .7; }
+.m-name b { white-space: nowrap; }
+.m-row.is-long .m-name b { font-size: 32px; }

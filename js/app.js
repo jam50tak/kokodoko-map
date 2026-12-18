@@ -618,5 +618,5 @@
 
   /* ---------- 起動 ---------- */
   measure(); initTitle(); initMode(); initPlay(); initFinal();
-  window.DokoDemo = { S, go, startGame, openMap, confirmGuess, nextRound, click(lat, lng) { onMapClick({ latlng: L.latLng(lat, lng) }); } };
+  window.DokoDemo = { S, hintsFor: hintList, go, startGame, openMap, confirmGuess, nextRound, click(lat, lng) { onMapClick({ latlng: L.latLng(lat, lng) }); } };
 })();

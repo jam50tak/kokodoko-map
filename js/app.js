@@ -79,9 +79,9 @@
     const r = total / (N * MAXP);
     if (r >= .9) return { t: 'ちきゅうマスター', lv: 3, best: true };
     if (r >= .7) return { t: 'たびじょうず', lv: 2 };
-    if (r >= .45) return { t: 'いいセンス', lv: 1 };
-    if (r >= .2) return { t: 'ほうこうおんち', lv: 0 };
-    return { t: 'まいご', lv: 0 };
+    if (r >= .45) return { t: 'ほうこうおんち', lv: 1 };
+    if (r >= .2) return { t: 'まいご', lv: 0 };
+    return { t: '遭難', lv: 0 };
   }
 
   /* ---------- 状態 ---------- */

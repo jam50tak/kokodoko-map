@@ -352,17 +352,13 @@
       return L;
     }
     const L = ['地域：' + regionOf(r.lat, r.lng)];
-    const ab = S.mode === 'coord' ? '' : aboutHint(r);
-    if (ab) { L.push('この場所：' + ab); L.push(S.mode === 'country' ? '写っているのは「' + r.place + '」' : '国：' + (r.country || 'わからない')); return L; }
-    if (S.mode === 'country') {
-      L.push('国名は「' + first(r.country) + '」から始まる' + len(r.country) + '文字');
-      L.push('写っているのは「' + r.place + '」');
-    } else {
-      L.push('国：' + (r.country || 'わからない'));
-      if (S.mode === 'coord') L.push('近くの都市：' + r.city);
-      else if (S.mode === 'city') L.push('都市名は「' + first(r.place) + '」から始まる' + len(r.place) + '文字');
-      else L.push(r.clue ? '説明：' + r.clue : '名前は「' + first(r.place) + '」から始まる');
-    }
+    if (S.mode === 'coord') { L.push('国：' + (r.country || 'わからない')); L.push('近くの都市：' + r.city); return L; }
+    /* 日本版と同じ順：地域 → 写っている場所の名前と有名な点 → 国名（都市モードは名前が答えなので伏せる） */
+    const ab = aboutHint(r, S.mode !== 'city');
+    if (ab) L.push('この場所：' + ab);
+    else if (S.mode !== 'city') L.push('写っているのは「' + r.place + '」');
+    else if (r.clue) L.push('説明：' + r.clue);
+    L.push('国：' + (r.country || 'わからない'));
     return L;
   }
   function renderHints() {

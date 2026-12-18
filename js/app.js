@@ -309,15 +309,31 @@
     if (lat > 45 && lng >= 40 && lng < 180) return 'ロシア・中央アジア';
     return 'アジア';
   }
+  /* Wikipediaの冒頭文から、場所の特徴を1〜2文。名前と地名は〇〇で伏せる */
+  function aboutHint(r) {
+    let t = (r.about || '').replace(/（[^）]*）|\([^)]*\)|「[^」]*」/g, '').replace(/\s+/g, '');
+    let ss = t.split('。').map(s => s.trim()).filter(s => s.length > 6);
+    if (!ss.length) return '';
+    if (ss.length > 1 && /(にある|に位置|に所在|の[市町村区]|の都市|の首都|県の|州の)/.test(ss[0])) ss = ss.slice(1);
+    let out = ''; for (const s of ss) { if (out && (out + s).length > 95) break; out += s + '。'; if (out.length > 60) break; }
+    const core = s => (s || '').replace(/(神社|神宮|大社|寺|院|城|駅|公園|タワー|橋|山|湖|島|市|町|村|区|県|府|都|州)$/, '');
+    const names = [r.place, core(r.place), r.city, core(r.city), r.country, core(r.country), r.pref, core(r.pref)];
+    if (S.region === 'jp') JP.NAMES.slice(1).forEach(n => names.push(n, core(n)));
+    names.filter(n => n && [...n].length >= 2).sort((x, y) => y.length - x.length).forEach(n => { out = out.split(n).join('〇〇'); });
+    if (S.region === 'jp') out = out.replace(/[一-龥々ヶ]{1,5}(?=[市町村郡区])/g, '〇〇');
+    out = out.replace(/(〇〇)+/g, '〇〇');
+    return out.length > 8 ? out : '';
+  }
   function hintList(r) {
     const first = s => [...(s || '')][0] || '?', len = s => [...(s || '')].length;
     if (S.region === 'jp') {
       const L = ['地方：' + (r.region || 'わからない')];
+      const ab = S.mode === 'coord' ? '' : aboutHint(r);
       if (S.mode === 'country') {
-        const n = r.cid ? JP.neighbors(r.cid) : [];
-        L.push(n.length ? 'となりの都道府県：' + n.join('、') : '陸でつながるとなりの都道府県はない');
-        L.push('写っているのは「' + r.place + '」');
+        const n = r.cid ? JP.neighbors(r.cid) : [], nt = n.length ? 'となりの都道府県：' + n.join('、') : '陸でつながるとなりの都道府県はない';
+        if (ab) { L.push('この場所：' + ab); L.push(nt); } else { L.push(nt); L.push('写っているのは「' + r.place + '」'); }
       }
+      else if (ab) { L.push('この場所：' + ab); L.push('都道府県：' + (r.pref || 'わからない')); }
       else {
         L.push('都道府県：' + (r.pref || 'わからない'));
         if (S.mode === 'coord') L.push('近くの市町村：' + r.city);
@@ -327,6 +343,8 @@
       return L;
     }
     const L = ['地域：' + regionOf(r.lat, r.lng)];
+    const ab = S.mode === 'coord' ? '' : aboutHint(r);
+    if (ab) { L.push('この場所：' + ab); L.push(S.mode === 'country' ? '写っているのは「' + r.place + '」' : '国：' + (r.country || 'わからない')); return L; }
     if (S.mode === 'country') {
       L.push('国名は「' + first(r.country) + '」から始まる' + len(r.country) + '文字');
       L.push('写っているのは「' + r.place + '」');

@@ -111,15 +111,26 @@ const recent=id=>S.recent.includes(id);
 const remember=id=>{S.recent=[id,...S.recent.filter(x=>x!==id)].slice(0,300);save()};
 
 /* pick from a pool, with choices */
+/* ヒント用：日本語版Wikipediaの冒頭の文章（名前を伏せるのは画面側） */
+async function about(qid){
+  try{
+    const w=await (await fetch('https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks&sitefilter=jawiki&format=json&origin=*&ids='+qid)).json();
+    const title=w.entities?.[qid]?.sitelinks?.jawiki?.title;if(!title)return '';
+    const j=await (await fetch('https://ja.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&origin=*&titles='+encodeURIComponent(title))).json();
+    return Object.values(j.query?.pages||{})[0]?.extract||'';
+  }catch(err){return ''}
+}
+const within=(p,ms)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(''),ms))]);
 async function fromPool(lv){
   const P=await pool(lv.pool);
   for(let t=0;t<10;t++){
     let cand=P.filter(o=>!recent(o.id));if(cand.length<10)cand=P;
     const o=rnd(cand);let info;try{info=await fileInfo(rnd(o.imgs))}catch(e){continue}
     if(!info)continue;
+    const ab=within(about(o.id),4000);
     try{await preload(info.src)}catch(e){continue}
     remember(o.id);
-    return {img:info.src,ratio:info.ratio,credit:info.credit,page:info.page,lat:o.lat,lng:o.lon,
+    return {about:await ab,img:info.src,ratio:info.ratio,credit:info.credit,page:info.page,lat:o.lat,lng:o.lon,
       place:o.name,city:'',country:o.country||o.countries.join('／'),clue:o.desc?o.desc+'。':''};
   }
   throw new Error('写真が見つかりませんでした');

@@ -18,8 +18,8 @@ const LV={
  jcoord1:{towns:'jtowns',geo:[5e5,1e9],off:3,rad:3000},
  jcoord2:{towns:'jtowns',geo:[1.5e5,5e5],off:4,rad:3000},
  jcoord3:{towns:'jtowns',geo:[3e4,1.5e5],off:5,rad:4000},
- jcoord4:{towns:'jtowns',geo:[1e4,1e9],off:12,rad:6000},
- jcoord5:{towns:'jtowns',geo:[0,1e9],off:22,rad:8000},
+ jcoord4:{towns:'jtowns',geo:[1e4,3e5],off:12,rad:6000},
+ jcoord5:{towns:'jtowns',geo:[0,5e4],off:22,rad:8000},
 };
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -126,7 +126,7 @@ async function fromPool(lv){
 }
 
 /* street-level: geotagged Commons photos near a random city */
-const BAD=/(fruit|vegetable|apple|banana|food|dish|close-up|closeup|macro|detail|map|karte|plan|logo|flag|coat of arms|diagram|chart|seal|interior|museum|ticket|menu|document|poster|screenshot|selfie|portrait|svg|book|page|scan|wappen|stamp|coin|banknote)/i;
+const BAD=/(\bsigns?\b|fruit|vegetable|apple|banana|food|dish|close-up|closeup|macro|detail|map|karte|plan|logo|flag|coat of arms|diagram|chart|seal|interior|museum|ticket|menu|document|poster|screenshot|selfie|portrait|svg|book|page|scan|wappen|stamp|coin|banknote)/i;
 /* 人物・室内・物の写真を避け、街並み・風景を優先する（カテゴリ名で判定） */
 const NG=/(fruit|vegetable|apple|banana|orange|tomato|produce|food|cuisine|dish|meal|drink|bottle|close-up|closeup|macro|detail|objects|product|textile|fabric|handicraft|souvenir|furniture|shop window|fungi|mushroom|people|portrait|men |women|children|meeting|conference|event|ceremony|festival|interior|inside|food|dish|animal|insect|bird|plant|flower|vehicle|car |cars|bus|train|aircraft|airplane|document|sign|logo|map|graffiti|sculpture|statue|grave|tomb|exhibit|museum|sport|match|concert|protest|police|military|politician|cemetery)/i;
 const GOOD=/(shrine|castle|park|garden|townscape|paddy|rice field|street|road|views? of|building|skyline|landscape|square|neighbourhood|neighborhood|cityscape|panorama|bridge|church|mosque|temple|houses|architecture|river|beach|coast|mountain|hill|valley|village|town|city|aerial|station|harbou?r|port|lake|countryside|fields|scenery)/i;

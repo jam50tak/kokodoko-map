@@ -311,7 +311,7 @@
   }
   /* Wikipediaの冒頭文から、場所の特徴を1〜2文選ぶ。地名は〇〇で伏せる（keepName=false なら名前も伏せる） */
   function aboutHint(r, keepName) {
-    const t = (r.about || '').replace(/（[^）]*）|\([^)]*\)/g, '').replace(/\s+/g, '');
+    const t = (r.about || '').replace(/（[^）]*）|\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     let ss = t.split('。').map(s => s.trim()).filter(s => s.length >= 15 && !/駅番号|郵便番号|^旧称/.test(s));
     if (!ss.length) return '';
     const loc = /(にある|に位置|に所在|に鎮座|の[市町村区]|の都市|の首都|県の|州の)/;

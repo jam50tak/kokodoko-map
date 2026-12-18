@@ -44,7 +44,7 @@
     { id: 'country', no: '01', name: '都道府県', sub: 'どの県？', q: 'ここは、どの都道府県？',
       desc: '日本の有名な名所の写真が出ます。地図で都道府県をタップして、合っていれば満点です。',
       glyph: MODES[0].glyph },
-    { id: 'city', no: '02', name: '都市', sub: 'どの市？', q: 'ここは、どの市？',
+    { id: 'city', no: '02', name: '市区町村', sub: 'どの市？', q: 'ここは、どの市？',
       desc: '日本の市の写真が出ます。ピンが市に近いほど点が高くなります。',
       glyph: MODES[1].glyph },
     { id: 'place', no: '03', name: '名所', sub: 'どの場所？', q: 'ここは、どの場所？',
@@ -180,7 +180,7 @@
       <div class="m-row${[...m.name].length > 3 ? ' is-long' : ''}" data-mode="${m.id}" style="--i:${i}">
         <button class="m-pick" role="radio" aria-checked="false">
           <span class="m-no">${m.no}</span>
-          <span><span class="m-name"><b>${m.name}</b><span>${m.sub}</span></span></span>
+          <span><span class="m-name"><b>${m.name}</b></span></span>
           <svg class="m-glyph" viewBox="0 0 60 60" aria-hidden="true">${m.glyph}</svg>
         </button>
         <div class="m-more"><div class="m-more-in">
@@ -422,7 +422,7 @@
     const btn = $('btn-go'), lbl = $('btn-go-label'), was = lbl.textContent;
     busyBtn(btn, lbl, true, '写真をさがしています…');
     try { ROUNDS[0] = await need(0); await finishLoad(btn); }
-    catch (e) { busyBtn(btn, lbl, false, '通信できませんでした。もう一度'); loading = false; return; }
+    catch (e) { busyBtn(btn, lbl, false, '通信できませんでした'); loading = false; return; }
     need(1).catch(() => {});
     busyBtn(btn, lbl, false, was); loading = false;
     S.round = 0; S.total = 0; S.results = [];
@@ -440,7 +440,7 @@
     clearRound(); map.invalidateSize({ pan: false }); resetView(false);
     $('photo-img').src = r.img; $('thumb-img').src = r.img; $('peek-img').src = r.img;
     const cr = $('credit'); cr.textContent = ''; const ca = document.createElement('a');
-    ca.href = r.page; ca.target = '_blank'; ca.rel = 'noopener'; ca.textContent = '写真: ' + r.credit + '（Wikimedia Commons）'; cr.appendChild(ca);
+    ca.href = r.page; ca.target = '_blank'; ca.rel = 'noopener'; ca.textContent = '写真の出典（Wikimedia Commons）'; cr.appendChild(ca);
     setTiles(S.mode !== 'country'); JP.showBorders(map, S.region === 'jp');
     px = 50; updatePan(); zoomReset(); FX.replay($('photo'), 'is-settle');
     hints = 0; renderHints(); stopClock(); $('hud-time').textContent = '0:00'; $('hud-time').classList.remove('is-cut');
@@ -510,7 +510,7 @@
     const clueText = (S.mode === 'country' && !hit && S.picked ? 'あなたの答えは' + S.picked.name + '。' : '') + (r.clue || '');
     $('rs-clue').innerHTML = ''; if (clueText) { const b = document.createElement('b'), sp = document.createElement('span'); b.textContent = 'メモ'; sp.textContent = clueText; $('rs-clue').append(b, sp); }
     E.stat(r.country, pts >= 2500);
-    $('peek-cap').textContent = r.place + '（' + r.country + '）'; const pc = document.createElement('small'); pc.textContent = '写真: ' + r.credit; $('peek-cap').appendChild(pc);
+    $('peek-cap').textContent = r.place + '（' + r.country + '）';
 
     play.classList.remove('is-open', 'has-pin'); play.classList.add('is-result');
     await wait(30); map.invalidateSize({ pan: false });
@@ -553,7 +553,7 @@
       const btn = $('btn-next'), lbl = $('btn-next-label');
       busyBtn(btn, lbl, true, '写真をさがしています…');
       try { ROUNDS[S.round + 1] = await need(S.round + 1); await finishLoad(btn); }
-      catch (e) { busyBtn(btn, lbl, false, '通信できませんでした。もう一度'); loading = false; return; }
+      catch (e) { busyBtn(btn, lbl, false, '通信できませんでした'); loading = false; return; }
       busyBtn(btn, lbl, false); loading = false;
       if (S.round + 2 < N) need(S.round + 2).catch(() => {});
       S.round++;
@@ -613,8 +613,9 @@
     await wait(520); if (my !== token) return;
     sfx.fanfare(rk.lv);
     const prev = getBest();
-    if (S.total > prev) { try { localStorage.setItem(bestKey(), S.total); } catch (e) {} $('f-best').textContent = prev ? 'ベスト更新。これまでは ' + fmt(prev) + ' 点' : 'このむずかしさで最初の記録'; }
-    else $('f-best').textContent = 'ベストは ' + fmt(prev) + ' 点。あと ' + fmt(prev - S.total) + ' 点';
+    /* 自己ベストを超えたときだけ出す（初回や更新なしは何も出さない） */
+    if (S.total > prev) { try { localStorage.setItem(bestKey(), S.total); } catch (e) {} $('f-best').textContent = prev ? '自己ベスト更新‼️' : ''; }
+    else $('f-best').textContent = '';
   }
   function initFinal() {
     $('btn-again').onclick = () => { sfx.select(); token++; startGame(); };

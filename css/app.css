@@ -370,3 +370,8 @@ img { display: block; }
 @media (prefers-reduced-motion: reduce) { .btn.is-loading::after { animation: none; } }
 .btn.is-loading.is-filled::before { animation: none; width: var(--lw); transition: width 200ms ease-out; }
 .btn.is-loading.is-full::before { width: 100%; }
+/* タイトルの「日本であそぶ」 */
+.btn-paper { background: var(--paper); color: var(--ink); }
+.t-actions .btn-paper { margin-top: 12px; box-shadow: 0 4px 0 var(--pin); border-color: var(--paper); }
+.t-actions .btn-paper:active { box-shadow: 0 0 0 var(--pin); }
+.btn-paper:disabled { opacity: .7; }

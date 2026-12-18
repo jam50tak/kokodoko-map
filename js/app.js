@@ -6,15 +6,19 @@
   const app = $('app'), play = $('s-play');
 
   /* ---------- 出題（engine.js が毎回ネットから写真を取ってくる） ---------- */
-  const E = window.Engine, N = E.ROUNDS, MAXP = 10000;  /* 1問の満点 */
+  const JP = window.DokoJP, E = window.Engine, N = E.ROUNDS, MAXP = 10000;  /* 1問の満点 */
   let Q = [], qGame = 0;
-  const qKey = () => S.mode === 'coord' ? 'coord' + S.level : S.mode;
+  const qKey = () => (S.region === 'jp' ? 'j' : '') + (S.mode === 'coord' ? 'coord' + S.level : S.mode);
   /* i問目を取る。同じゲームの中で一度だけ取りに行き、結果を使い回す */
   function need(i) {
     const g = qGame;
+    const jp = S.region === 'jp';
     if (!Q[i]) Q[i] = E.make(qKey()).then(r => {
-      const hit = FX.findCountry({ lat: r.lat, lng: r.lng }, .6);
-      r.cid = hit ? hit.id : null; return r;
+      /* 日本版では「国」の代わりに都道府県で判定する */
+      const hit = jp ? JP.find({ lat: r.lat, lng: r.lng }, .08) : FX.findCountry({ lat: r.lat, lng: r.lng }, .6);
+      r.cid = hit ? hit.id : null;
+      if (jp && hit) { r.pref = hit.name; r.region = hit.region; r.country = hit.name; }
+      return r;
     }).catch(err => { if (g === qGame) Q[i] = null; throw err; });
     return Q[i];
   }
@@ -35,10 +39,30 @@
       glyph: '<path class="g-land" d="' + BLOB + '"/><path class="g-x" d="M30 12v36M12 30h36"/><circle class="g-hit" cx="30" cy="30" r="3"/>',
       levels: ['大都市の街なかで撮った写真が出る。看板や建物が手がかりになる。', '中くらいの街の写真が出る。文字の手がかりは少なめ。', '地方の町の写真が出る。植物や道路の形から考える。', '町から20kmほど離れた郊外や田舎の写真が出る。', '町から40km以上離れた場所の写真が出る。手がかりはほとんどない。'] },
   ];
-  const SCALE = { country: 2500, city: 1200, place: 400, coord: [300, 200, 120, 60, 25] };
-  const FULL = { city: 25, place: 5, coord: [2, 1, .5, .2, .1] };
+  /* 日本版のむずかしさ。id は世界版と同じで、中身だけ日本向け */
+  const MODES_JP = [
+    { id: 'country', no: '01', name: '都道府県', sub: 'どの県？', q: 'ここは、どの都道府県？',
+      desc: '日本の有名な名所の写真が出る。地図で都道府県をタップして、合っていれば満点。',
+      glyph: MODES[0].glyph },
+    { id: 'city', no: '02', name: '都市', sub: 'どの市？', q: 'ここは、どの市？',
+      desc: '日本の市の写真が出る。ピンが市に近いほど点が高い。',
+      glyph: MODES[1].glyph },
+    { id: 'place', no: '03', name: '名所', sub: 'どの場所？', q: 'ここは、どの場所？',
+      desc: '寺や神社、城、山、橋などの写真が出る。数kmずれると点が下がる。',
+      glyph: MODES[2].glyph },
+    { id: 'coord', no: '04', name: '座標', sub: 'ピンポイント', q: 'この写真は、どこで撮った？',
+      desc: '位置情報つきの写真が出る。地図を拡大すると道路や地名が見えるので、100m単位で場所をしぼる。',
+      glyph: MODES[3].glyph,
+      levels: ['人口50万人以上の大都市で撮った写真が出る。', '人口15万〜50万人の市の写真が出る。', '人口3万〜15万人の町の写真が出る。', '町から10kmほど離れた郊外や田舎の写真が出る。', '町から20km以上離れた場所の写真が出る。手がかりはほとんどない。'] },
+  ];
+  const modes = () => S.region === 'jp' ? MODES_JP : MODES;
+  const SCALE_W = { country: 2500, city: 1200, place: 400, coord: [300, 200, 120, 60, 25] };
+  const FULL_W = { city: 25, place: 5, coord: [2, 1, .5, .2, .1] };
+  /* 日本は国土が小さいので、点が下がる距離を短くする */
+  const SCALE_J = { country: 150, city: 150, place: 60, coord: [40, 30, 20, 12, 8] };
+  const FULL_J = { city: 3, place: 1, coord: [.5, .3, .2, .1, .1] };
   function score(km, hit) {
-    const m = S.mode;
+    const m = S.mode, jp = S.region === 'jp', SCALE = jp ? SCALE_J : SCALE_W, FULL = jp ? FULL_J : FULL_W;
     if (m === 'country') return hit ? 5000 : Math.round(2500 * Math.exp(-km / SCALE.country));
     const full = m === 'coord' ? FULL.coord[S.level - 1] : FULL[m], sc = m === 'coord' ? SCALE.coord[S.level - 1] : SCALE[m];
     return km <= full ? 5000 : Math.round(5000 * Math.exp(-(km - full) / sc));
@@ -61,12 +85,12 @@
   }
 
   /* ---------- 状態 ---------- */
-  const S = { mode: 'country', level: 1, round: 0, total: 0, results: [], phase: 'idle', guess: null, picked: null, screen: 'title' };
+  const S = { region: 'world', mode: 'country', level: 1, round: 0, total: 0, results: [], phase: 'idle', guess: null, picked: null, screen: 'title' };
   let map = null, fmap = null, pinM = null, pickLayer = null, roundLayers = [], finalLayers = [], busy = false, token = 0;
-  const modeOf = id => MODES.find(m => m.id === id);
+  const modeOf = id => modes().find(m => m.id === id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Math.round(n).toLocaleString('en-US');
-  const bestKey = () => 'dokopin.best10k.' + S.mode + (S.mode === 'coord' ? S.level : '');
+  const bestKey = () => 'dokopin.best10k.' + (S.region === 'jp' ? 'j' : '') + S.mode + (S.mode === 'coord' ? S.level : '');
   const getBest = k => { try { return parseInt(localStorage.getItem(k || bestKey()), 10) || 0; } catch (e) { return 0; } };
 
   /* ---------- 寸法 ---------- */
@@ -111,7 +135,14 @@
     applyName();
     const b = $('btn-sound-t'); b.innerHTML = soundIcon(sfx.on); b.setAttribute('aria-pressed', sfx.on);
     b.onclick = () => { const on = sfx.toggle(); b.innerHTML = soundIcon(on); b.setAttribute('aria-pressed', on); };
-    $('btn-start').onclick = () => { sfx.select(); go('mode', enterMode); };
+    $('btn-start').onclick = () => { sfx.select(); setRegion('world'); go('mode', enterMode); };
+    $('btn-start-jp').onclick = async () => {
+      sfx.select(); const b = $('btn-start-jp');
+      try { b.disabled = true; await JP.load(); } catch (e) { b.disabled = false; return; }
+      b.disabled = false; setRegion('jp');
+      ['jcountry', 'jcity', 'jplace'].forEach(k => E.warm(k)); /* 名所の一覧は初回だけ時間がかかるので先に取りに行く */
+      go('mode', enterMode);
+    };
     $('btn-howto').onclick = () => { sfx.tap(); $('howto').classList.add('is-on'); $('howto').setAttribute('aria-hidden', 'false'); };
     const closeHow = () => { sfx.tap(); $('howto').classList.remove('is-on'); $('howto').setAttribute('aria-hidden', 'true'); };
     $('howto-close').onclick = closeHow; $('howto').onclick = e => { if (e.target === $('howto')) closeHow(); };
@@ -128,14 +159,24 @@
   }
   function refreshBest() {
     let best = 0;
-    ['country', 'city', 'place', 'coord1', 'coord2', 'coord3', 'coord4', 'coord5'].forEach(k => { best = Math.max(best, getBest('dokopin.best10k.' + k)); });
+    ['country', 'city', 'place', 'coord1', 'coord2', 'coord3', 'coord4', 'coord5'].forEach(k => { best = Math.max(best, getBest('dokopin.best10k.' + k), getBest('dokopin.best10k.j' + k)); });
     $('t-best').textContent = best ? fmt(best) : '—';
   }
 
   /* ---------- むずかしさ ---------- */
+  function setRegion(r) {
+    if (S.region === r && $('m-list').children.length) return;
+    S.region = r; renderModes();
+    $('m-region').textContent = r === 'jp' ? '日本' : '世界';
+  }
   function initMode() {
+    renderModes();
+    $('btn-mode-back').onclick = () => { sfx.tap(); go('title', refreshBest); };
+    $('btn-go').onclick = () => { sfx.select(); startGame(); };
+  }
+  function renderModes() {
     const list = $('m-list');
-    list.innerHTML = MODES.map((m, i) => `
+    list.innerHTML = modes().map((m, i) => `
       <div class="m-row" data-mode="${m.id}" style="--i:${i}">
         <button class="m-pick" role="radio" aria-checked="false">
           <span class="m-no">${m.no}</span>
@@ -149,8 +190,6 @@
       </div>`).join('');
     list.querySelectorAll('.m-pick').forEach(b => b.onclick = () => { sfx.select(); FX.buzz(8); pickMode(b.parentNode.dataset.mode); });
     list.querySelectorAll('.lv').forEach(b => b.onclick = () => { sfx.tap(); FX.buzz(6); pickLevel(+b.dataset.lv); });
-    $('btn-mode-back').onclick = () => { sfx.tap(); go('title', refreshBest); };
-    $('btn-go').onclick = () => { sfx.select(); startGame(); };
     pickMode(S.mode); pickLevel(S.level);
   }
   function pickMode(id) {
@@ -272,6 +311,17 @@
   }
   function hintList(r) {
     const first = s => [...(s || '')][0] || '?', len = s => [...(s || '')].length;
+    if (S.region === 'jp') {
+      const L = ['地方：' + (r.region || 'わからない')];
+      if (S.mode === 'country') { L.push('名前は「' + first(r.pref) + '」から始まる'); L.push('写っているのは「' + r.place + '」'); }
+      else {
+        L.push('都道府県：' + (r.pref || 'わからない'));
+        if (S.mode === 'coord') L.push('近くの市町村：' + r.city);
+        else if (S.mode === 'city') L.push('市の名前は「' + first(r.place) + '」から始まる' + len(r.place) + '文字');
+        else L.push(r.clue ? '説明：' + r.clue : '名前は「' + first(r.place) + '」から始まる');
+      }
+      return L;
+    }
     const L = ['地域：' + regionOf(r.lat, r.lng)];
     if (S.mode === 'country') {
       L.push('国名は「' + first(r.country) + '」から始まる' + len(r.country) + '文字');
@@ -323,7 +373,10 @@
     map.setMinZoom(baseZoom());
     map.on('click', onMapClick);
   }
-  function resetView(animate) { map.setView([24, 12], baseZoom(), { animate: !!animate }); }
+  function resetView(animate) {
+    if (S.region === 'jp') map.fitBounds(JP.BOUNDS, { animate: !!animate, padding: [8, 8] });
+    else map.setView([24, 12], baseZoom(), { animate: !!animate });
+  }
   function clearRound() {
     roundLayers.forEach(l => { if (l.remove) l.remove(); else map.removeLayer(l); }); roundLayers = [];
     if (pinM) { map.removeLayer(pinM); pinM = null; }
@@ -361,14 +414,14 @@
     $('photo-img').src = r.img; $('thumb-img').src = r.img; $('peek-img').src = r.img;
     const cr = $('credit'); cr.textContent = ''; const ca = document.createElement('a');
     ca.href = r.page; ca.target = '_blank'; ca.rel = 'noopener'; ca.textContent = '写真: ' + r.credit + '（Wikimedia Commons）'; cr.appendChild(ca);
-    setTiles(S.mode !== 'country');
+    setTiles(S.mode !== 'country' || S.region === 'jp'); JP.showBorders(map, S.region === 'jp');
     px = 50; updatePan(); zoomReset(); FX.replay($('photo'), 'is-settle');
     hints = 0; renderHints(); stopClock(); $('hud-time').textContent = '0:00'; $('hud-time').classList.remove('is-cut');
     $('panhint').classList.toggle('is-gone', S.round > 0);
     $('hud-mode').textContent = m.name; $('hud-no').textContent = S.round + 1; $('hud-score').textContent = fmt(S.total);
     document.querySelectorAll('#pips i').forEach((p, i) => { p.className = i < S.round ? 'is-done' : i === S.round ? 'is-now' : ''; });
     $('intro-sub').textContent = 'ROUND ' + (S.round + 1) + ' / 5'; $('intro-main').textContent = '第' + (S.round + 1) + '問'; $('intro-q').textContent = m.q;
-    $('dock-hint').textContent = S.mode === 'country' ? '地図で国をタップ' : '地図をタップしてピンを刺す';
+    $('dock-hint').textContent = S.mode === 'country' ? (S.region === 'jp' ? '地図で都道府県をタップ' : '地図で国をタップ') : '地図をタップしてピンを刺す';
     $('btn-next-label').textContent = S.round === N - 1 ? '合計を見る' : 'つぎの写真へ';
     $('intro').classList.remove('is-out'); $('intro').classList.add('is-on');
   }
@@ -387,7 +440,7 @@
     sfx.open(); FX.buzz(8);
     $('dock').classList.remove('is-nudge');
     play.classList.add('is-open');
-    if (!S.guess) setTimeout(() => { if (play.classList.contains('is-open') && !S.guess) map.flyTo([30, 12], baseZoom() + .5, { duration: .7 }); }, 180);
+    if (!S.guess) setTimeout(() => { if (play.classList.contains('is-open') && !S.guess) { if (S.region === 'jp') map.flyToBounds(JP.BOUNDS, { duration: .7, padding: [8, 8] }); else map.flyTo([30, 12], baseZoom() + .5, { duration: .7 }); } }, 180);
   }
   function closeMap() {
     if (!play.classList.contains('is-open')) return;
@@ -396,9 +449,10 @@
   }
   function onMapClick(e) {
     if (S.phase !== 'guess' || !play.classList.contains('is-open')) return;
-    const ll = e.latlng, hit = FX.findCountry(ll, S.mode === 'country' ? 14 / Math.pow(2, map.getZoom()) : 0);
+    const jp = S.region === 'jp', slack = S.mode === 'country' ? 14 / Math.pow(2, map.getZoom()) : 0;
+    const ll = e.latlng, hit = jp ? (JP.find(ll, slack) || (S.mode === 'country' ? null : FX.findCountry(ll, 0))) : FX.findCountry(ll, slack);
     if (S.mode === 'country' && !hit) {
-      sfx.miss(); $('dock-hint').textContent = 'そこは海。陸をタップ';
+      sfx.miss(); $('dock-hint').textContent = jp && FX.findCountry(ll, 0) ? '日本の中をタップ' : 'そこは海。陸をタップ';
       if (!play.classList.contains('has-pin')) FX.replay($('dock-hint'), 'a-shake-chip');
       return;
     }
@@ -437,10 +491,10 @@
 
     const sheetH = $('rsheet').offsetHeight, bounds = L.latLngBounds([g.lat, g.lng], [ans.lat, ans.lng]);
     const moved = new Promise(res => { map.once('moveend', res); setTimeout(res, 1600); });
-    map.flyToBounds(bounds, { paddingTopLeft: [56, 130], paddingBottomRight: [56, sheetH + 46], maxZoom: S.mode === 'coord' ? 13 : 5.5, duration: FX.reduced() ? .01 : 1.05, easeLinearity: .2 });
+    map.flyToBounds(bounds, { paddingTopLeft: [56, 130], paddingBottomRight: [56, sheetH + 46], maxZoom: S.mode === 'coord' ? 13 : S.region === 'jp' ? (S.mode === 'country' ? 8 : 11) : 5.5, duration: FX.reduced() ? .01 : 1.05, easeLinearity: .2 });
     await moved; if (my !== token) return;
 
-    if (S.mode === 'country' && r.cid) roundLayers.push(FX.paintCountry(map, FX.countryById(r.cid).feature, 'answer'));
+    if (S.mode === 'country' && r.cid) roundLayers.push(FX.paintCountry(map, (S.region === 'jp' ? JP.byId(r.cid) : FX.countryById(r.cid)).feature, 'answer'));
     roundLayers.push(FX.raiseFlag(map, [ans.lat, ans.lng]));
     await wait(360); if (my !== token) return;
 
@@ -499,7 +553,7 @@
   function setupFinal() {
     token++;
     const m = modeOf(S.mode);
-    $('f-modeline').textContent = m.name + (S.mode === 'coord' ? ' Lv' + S.level : '') + ' ・ 5 ROUNDS';
+    $('f-modeline').textContent = (S.region === 'jp' ? '日本・' : '') + m.name + (S.mode === 'coord' ? ' Lv' + S.level : '') + ' ・ 5 ROUNDS';
     $('f-total').textContent = '0'; $('f-best').textContent = '';
     $('f-rank').classList.remove('a-stamp', 'is-best');
     $('f-list').innerHTML = S.results.map((x, i) => { const d = FX.formatDist(x.km); return `<li><span class="n">${i + 1}</span><span class="p">${esc(x.r.place)}</span><span class="d">${d.num.toLocaleString('en-US')} ${d.unit}</span><span class="s">${fmt(x.pts)}</span><span class="b"><i data-w="${x.pts / MAXP * 100}"></i></span></li>`; }).join('');
@@ -508,7 +562,7 @@
     fmap.invalidateSize({ pan: false });
     const z = Math.log2(appW() / 256); fmap.setMinZoom(z - 1);
     const pts = []; S.results.forEach(x => { pts.push([x.g.lat, x.g.lng], [x.ans.lat, x.ans.lng]); });
-    fmap.fitBounds(L.latLngBounds(pts), { padding: [34, 34], maxZoom: 4, animate: false });
+    fmap.fitBounds(L.latLngBounds(pts), { padding: [34, 34], maxZoom: S.region === 'jp' ? 8 : 4, animate: false });
   }
   async function runFinal() {
     const my = token;

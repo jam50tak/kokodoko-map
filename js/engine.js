@@ -11,6 +11,15 @@ const LV={
  coord3:{geo:[1e5,3e5],off:9,rad:5000},
  coord4:{geo:[1e5,1e9],off:22,rad:8000},
  coord5:{geo:[1e5,1e9],off:45,rad:10000},
+ /* 日本版 */
+ jcountry:{pool:'jfamous'},
+ jcity:{pool:'jcity'},
+ jplace:{pool:'jknown'},
+ jcoord1:{towns:'jtowns',geo:[5e5,1e9],off:3,rad:3000},
+ jcoord2:{towns:'jtowns',geo:[1.5e5,5e5],off:4,rad:3000},
+ jcoord3:{towns:'jtowns',geo:[3e4,1.5e5],off:5,rad:4000},
+ jcoord4:{towns:'jtowns',geo:[1e4,1e9],off:12,rad:6000},
+ jcoord5:{towns:'jtowns',geo:[0,1e9],off:22,rad:8000},
 };
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -43,6 +52,15 @@ const QUERIES={
  city:`SELECT ?item ?itemLabel ?itemDescription ?img ?cLabel ?coord ?sl WHERE {
   VALUES ?ct { wd:Q515 wd:Q1549591 wd:Q5119 wd:Q1637706 wd:Q200250 wd:Q174844 }
   ?item wdt:P31 ?ct; wdt:P18 ?img; wdt:P17 ?c; wdt:P625 ?coord; wikibase:sitelinks ?sl. FILTER(?sl >= 150) ${NOW} ${LAB} }`,
+ jlm:`SELECT ?item ?itemLabel ?itemDescription ?img ?coord ?sl WHERE {
+  VALUES ?t { wd:Q570116 wd:Q23413 wd:Q5393308 wd:Q845945 wd:Q1107656 wd:Q8502 wd:Q12280 wd:Q11303 wd:Q46169 wd:Q23397 wd:Q34038 wd:Q40080 wd:Q8072 wd:Q12323 wd:Q2319498 wd:Q4989906 wd:Q1440300 wd:Q11166728 wd:Q483110 wd:Q55488 wd:Q15243209 wd:Q160742 wd:Q697295 wd:Q2977 wd:Q1088552 }
+  ?item wdt:P31 ?t; wdt:P17 wd:Q17; wdt:P18 ?img; wdt:P625 ?coord; wikibase:sitelinks ?sl. FILTER(?sl >= 8) ${LAB} }`,
+ jcity:`SELECT ?item ?itemLabel ?itemDescription ?img ?coord ?sl WHERE {
+  VALUES ?t { wd:Q494721 wd:Q1059478 wd:Q137773 }
+  ?item wdt:P31 ?t; wdt:P18 ?img; wdt:P625 ?coord; wikibase:sitelinks ?sl. FILTER(?sl >= 40) ${LAB} }`,
+ jtowns:`SELECT DISTINCT ?item ?itemLabel ?coord ?pop WHERE {
+  VALUES ?t { wd:Q494721 wd:Q1059478 wd:Q4174776 wd:Q137773 }
+  ?item wdt:P31 ?t; wdt:P1082 ?pop; wdt:P625 ?coord. ${LAB} }`,
  towns:`SELECT DISTINCT ?item ?itemLabel ?cLabel ?coord ?pop WHERE {
   VALUES ?ct { wd:Q515 wd:Q1549591 wd:Q5119 } ?item wdt:P31 ?ct; wdt:P1082 ?pop; wdt:P625 ?coord; wdt:P17 ?c. FILTER(?pop > 100000) ${NOW} ${LAB} }`
 };
@@ -50,6 +68,9 @@ const pools={};
 const NOPIC=/(collage|montage|collection|landmarks|map|flag|coat|logo|skyline_mosaic)/i;
 async function pool(name){
   if(pools[name])return pools[name];
+  if(name==='jfamous'||name==='jknown'){
+    const J=await pool('jlm');return pools[name]=J.filter(o=>name==='jfamous'?o.sl>=15:o.sl<15);
+  }
   if(name==='known'||name==='all'){
     const [f,l]=await Promise.all([pool('famous'),pool('lm')]);const fid=new Set(f.map(o=>o.id));
     return pools[name]=name==='known'?l.filter(o=>!fid.has(o.id)):[...f,...l.filter(o=>!fid.has(o.id))];
@@ -63,11 +84,12 @@ async function pool(name){
       if(b.img){const f=fileOf(b.img.value);if(/\.(jpe?g)$/i.test(f)&&!NOPIC.test(f)&&!o.imgs.includes(f))o.imgs.push(f)}
       if(+(b.pop?.value||0)>o.pop)o.pop=+b.pop.value;
       m.set(id,o)}
-    d=[...m.values()].filter(o=>!/^Q\d+$/.test(o.name)&&(name==='towns'||o.imgs.length)).map(o=>({...o,country:o.countries.length===1?o.countries[0]:''}));
+    const isTowns=/towns$/.test(name),jp=name[0]==='j';
+    d=[...m.values()].filter(o=>!/^Q\d+$/.test(o.name)&&(isTowns||o.imgs.length)).map(o=>({...o,country:jp?'日本':o.countries.length===1?o.countries[0]:''}));
     cacheSet(name,d);
   }
   if(name==='famous')d=d.filter(o=>o.country); /* 国境にまたがる名所は「国あて」から外す */
-  if(name==='city')d=d.map(o=>({...o,city:o.name}));
+  if(name==='city'||name==='jcity')d=d.map(o=>({...o,city:o.name}));
   return pools[name]=d;
 }
 const FREE=/^(cc|public domain|pd|cc0|attribution)/i;
@@ -102,10 +124,10 @@ async function fromPool(lv){
 const BAD=/(fruit|vegetable|apple|banana|food|dish|close-up|closeup|macro|detail|map|karte|plan|logo|flag|coat of arms|diagram|chart|seal|interior|museum|ticket|menu|document|poster|screenshot|selfie|portrait|svg|book|page|scan|wappen|stamp|coin|banknote)/i;
 /* 人物・室内・物の写真を避け、街並み・風景を優先する（カテゴリ名で判定） */
 const NG=/(fruit|vegetable|apple|banana|orange|tomato|produce|food|cuisine|dish|meal|drink|bottle|close-up|closeup|macro|detail|objects|product|textile|fabric|handicraft|souvenir|furniture|shop window|fungi|mushroom|people|portrait|men |women|children|meeting|conference|event|ceremony|festival|interior|inside|food|dish|animal|insect|bird|plant|flower|vehicle|car |cars|bus|train|aircraft|airplane|document|sign|logo|map|graffiti|sculpture|statue|grave|tomb|exhibit|museum|sport|match|concert|protest|police|military|politician|cemetery)/i;
-const GOOD=/(street|road|views? of|building|skyline|landscape|square|neighbourhood|neighborhood|cityscape|panorama|bridge|church|mosque|temple|houses|architecture|river|beach|coast|mountain|hill|valley|village|town|city|aerial|station|harbou?r|port|lake|countryside|fields|scenery)/i;
+const GOOD=/(shrine|castle|park|garden|townscape|paddy|rice field|street|road|views? of|building|skyline|landscape|square|neighbourhood|neighborhood|cityscape|panorama|bridge|church|mosque|temple|houses|architecture|river|beach|coast|mountain|hill|valley|village|town|city|aerial|station|harbou?r|port|lake|countryside|fields|scenery)/i;
 function km(a,b){const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 async function fromGeo(lv){
-  const T=(await pool('towns')).filter(o=>o.pop>=lv.geo[0]&&o.pop<lv.geo[1]);
+  const T=(await pool(lv.towns||'towns')).filter(o=>o.pop>=lv.geo[0]&&o.pop<lv.geo[1]);
   for(let t=0;t<14;t++){
     const c=rnd(T);const ang=Math.random()*Math.PI*2,d=0.8+Math.random()*lv.off;
     const s={lat:c.lat+d/111*Math.sin(ang),lon:c.lon+d/(111*Math.cos(c.lat*Math.PI/180))*Math.cos(ang)};
@@ -128,7 +150,7 @@ async function fromGeo(lv){
     const near=km(k,c),fn=p.title.replace(/^File:/,'').replace(/\.[a-z]+$/i,'');
     return {img:i.thumburl||i.url,ratio:(i.thumbwidth||i.width)/(i.thumbheight||i.height),page:i.descriptionurl,
       credit:`${strip(i.extmetadata?.Artist?.value)||'作者不明'} / ${i.extmetadata.LicenseShortName.value}`,
-      lat:k.lat,lng:k.lon,place:near<3?`${c.name}の街なか`:`${c.name}から約${Math.round(near)}km`,city:c.name,country:c.country,
+      lat:k.lat,lng:k.lon,place:near<3?`${c.name}の街なか`:`${c.name}から約${Math.round(near)}km`,city:c.name,country:c.country||'',
       clue:`撮影者がつけた題名は「${fn}」。`};
   }
   throw new Error('写真が見つかりませんでした');
@@ -138,6 +160,6 @@ const make=key=>{const lv=LV[key];return lv.geo?fromGeo(lv):fromPool(lv)};
 
 function stat(country,good){if(!country)return;const s=S.stats[country]||{n:0,ok:0};s.n++;if(good)s.ok++;S.stats[country]=s;save()}
 /* 写真とデータの読み込みが速い順に使えるよう、最初の呼び出しで一覧を温めておく */
-function warm(key){const lv=LV[key];return pool(lv.geo?'towns':lv.pool).catch(()=>null)}
+function warm(key){const lv=LV[key];return pool(lv.geo?(lv.towns||'towns'):lv.pool).catch(()=>null)}
 window.Engine={ROUNDS,LEVELS:Object.keys(LV),make,warm,km,stat,state:S};
 })();
